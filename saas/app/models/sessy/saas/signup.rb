@@ -17,18 +17,25 @@ class Sessy::Saas::Signup
   # Setup page straight away instead of on an empty sources index.
   FIRST_SOURCE_NAME = "Production"
 
-  # Email domains that may not sign in or sign up (SES-29: an automated
-  # attacker probing the hosted app from euploading.com addresses).
+  # Email domains that may not sign in or sign up, on top of the vendored
+  # disposable-domain list (refresh it with `rake saas:disposable_email:download`).
   BLOCKED_EMAIL_DOMAINS = %w[ euploading.com ].freeze
+  DISPOSABLE_DOMAINS_PATH = Sessy::Saas::Engine.root.join("data/disposable_email_domains.txt")
 
   # While true, new accounts start unapproved: the owner sees the pending page
   # and the operator approves from the admin signup email, which sends the
   # welcome email. Temporary since SES-29; set to false to auto-approve again.
   class_attribute :approval_required, default: true
 
+  # Matches the domain and every parent domain, so mx.example.com is blocked
+  # when example.com is.
   def self.blocked_email?(email_address)
-    domain = email_address.to_s.split("@").last.to_s.downcase
-    BLOCKED_EMAIL_DOMAINS.any? { |blocked| domain == blocked || domain.end_with?(".#{blocked}") }
+    labels = email_address.to_s.split("@").last.to_s.downcase.split(".")
+    (0...labels.size - 1).any? { |i| blocked_domains.include?(labels[i..].join(".")) }
+  end
+
+  def self.blocked_domains
+    @blocked_domains ||= Set.new(File.readlines(DISPOSABLE_DOMAINS_PATH, chomp: true)).merge(BLOCKED_EMAIL_DOMAINS).freeze
   end
 
   def complete

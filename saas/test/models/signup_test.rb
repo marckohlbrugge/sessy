@@ -74,4 +74,12 @@ class Sessy::Saas::SignupTest < ActiveSupport::TestCase
     assert_not Sessy::Saas::Signup.blocked_email?("someone@noteuploading.com")
     assert_not Sessy::Saas::Signup.blocked_email?("someone@example.com")
   end
+
+  test "blocked_email? blocks domains on the disposable list" do
+    %w[ yopmail.com merepost.com fextemp.com moblha.com ].each do |domain|
+      assert Sessy::Saas::Signup.blocked_email?("someone@#{domain}"), domain
+    end
+    assert_not Sessy::Saas::Signup.blocked_email?("someone@gmail.com")
+    assert_not Sessy::Saas::Signup.blocked_email?("someone@com")
+  end
 end
