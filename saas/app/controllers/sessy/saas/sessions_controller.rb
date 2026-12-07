@@ -12,7 +12,13 @@ class Sessy::Saas::SessionsController < ApplicationController
   end
 
   def create
-    user = User.find_or_create_by!(email_address: email_address)
+    if Sessy::Saas::Signup.blocked_email?(email_address)
+      return redirect_to new_session_path, alert: "Sign-ups from this email domain aren't accepted."
+    end
+
+    user = User.find_or_create_by(email_address: email_address)
+    return redirect_to new_session_path, alert: "Enter a valid email address." unless user.persisted?
+
     purpose = user.memberships.none? ? :sign_up : :sign_in
     magic_link = user.mint_magic_link(purpose: purpose)
 

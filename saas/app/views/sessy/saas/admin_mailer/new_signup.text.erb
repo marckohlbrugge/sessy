@@ -1,6 +1,6 @@
 <%= @user.email_address %> just signed up as "<%= @account.name %>".
 
-The account is already approved and has a "Production" source waiting on its Setup page. Nothing to do unless it looks like abuse. View account:
+<% if @account.approved? %>The account is already approved and has a "Production" source waiting on its Setup page. Nothing to do unless it looks like abuse. View account:<% else %>The account is waiting for approval: they see a "waiting for approval" page until you approve it. Approving emails them the welcome message. Review the account:<% end %>
 
 <%= @account_url %>
 

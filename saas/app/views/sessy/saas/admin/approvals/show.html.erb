@@ -17,11 +17,11 @@
   </p>
 <% else %>
   <p class="mt-6 rounded-md bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-    Paused &middot; signed-in users see only the paused page and webhooks return 404.
+    Not active &middot; signed-in users see only the pending page and webhooks return 404.
   </p>
-  <%= button_to "Restore account", admin_approval_path(token: params[:token]),
+  <%= button_to "Approve account", admin_approval_path(token: params[:token]),
         class: "mt-6 w-full rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300" %>
   <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-    Restoring emails them the welcome message with the Setup link again.
+    Approving emails them the welcome message with the Setup link.
   </p>
 <% end %>

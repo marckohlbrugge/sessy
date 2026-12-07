@@ -25,7 +25,7 @@ class Sessy::Saas::AdminApprovalsTest < ActionDispatch::IntegrationTest
 
     assert_not @account.reload.approved?
     follow_redirect!
-    assert_select "form button", text: "Restore account"
+    assert_select "form button", text: "Approve account"
 
     stub_sns_confirmation # a gate regression must fail the assertion, not reach the network
     post webhook_path(source.token), params: { "Type" => "SubscriptionConfirmation", "SubscribeURL" => "https://sns.us-east-1.amazonaws.com/?Action=ConfirmSubscription" }, as: :json

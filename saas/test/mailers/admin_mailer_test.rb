@@ -26,6 +26,17 @@ class Sessy::Saas::AdminMailerTest < ActiveSupport::TestCase
     end
   end
 
+  test "a pending signup asks the operator to approve it" do
+    @account.update!(approved_at: nil)
+
+    with_admin_email "admin@example.com" do
+      mail = Sessy::Saas::AdminMailer.new_signup(@account)
+
+      assert_equal "New Sessy signup (needs approval): Casey's Sessy", mail.subject
+      assert_match(/waiting for approval/, mail.text_part.body.to_s)
+    end
+  end
+
   test "no ADMIN_EMAIL means nothing is sent" do
     with_admin_email nil do
       assert_no_emails do
