@@ -1,9 +1,18 @@
-<% content_for :title, "Account paused" %>
+<% if Sessy::Saas::Signup.approval_required %>
+  <% content_for :title, "Waiting for approval" %>
 
-<h1 class="text-lg font-semibold">This account is paused</h1>
-<p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-  Reply to the welcome email or write to <%= mail_to @support_address, class: "underline" %> if you think that's a mistake.
-</p>
+  <h1 class="text-lg font-semibold">Your account is waiting for approval</h1>
+  <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+    We review new accounts by hand for now. You'll get an email as soon as yours is ready. Questions? Write to <%= mail_to @support_address, class: "underline" %>.
+  </p>
+<% else %>
+  <% content_for :title, "Account paused" %>
+
+  <h1 class="text-lg font-semibold">This account is paused</h1>
+  <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+    Reply to the welcome email or write to <%= mail_to @support_address, class: "underline" %> if you think that's a mistake.
+  </p>
+<% end %>
 
 <%= button_to "Sign out", session_path, method: :delete,
       class: "mt-6 w-full rounded-md border border-zinc-950/10 px-3 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-zinc-900" %>

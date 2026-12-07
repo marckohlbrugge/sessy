@@ -17,6 +17,20 @@ class Sessy::Saas::Signup
   # Setup page straight away instead of on an empty sources index.
   FIRST_SOURCE_NAME = "Production"
 
+  # Email domains that may not sign in or sign up (SES-29: an automated
+  # attacker probing the hosted app from euploading.com addresses).
+  BLOCKED_EMAIL_DOMAINS = %w[ euploading.com ].freeze
+
+  # While true, new accounts start unapproved: the owner sees the pending page
+  # and the operator approves from the admin signup email, which sends the
+  # welcome email. Temporary since SES-29; set to false to auto-approve again.
+  class_attribute :approval_required, default: true
+
+  def self.blocked_email?(email_address)
+    domain = email_address.to_s.split("@").last.to_s.downcase
+    BLOCKED_EMAIL_DOMAINS.any? { |blocked| domain == blocked || domain.end_with?(".#{blocked}") }
+  end
+
   def complete
     return false unless valid?
 
@@ -38,17 +52,17 @@ class Sessy::Saas::Signup
       # After the transaction, so the jobs can't race an uncommitted account.
       # Not Account#approve!: that would enqueue the welcome email mid-transaction.
       Sessy::Saas::AdminMailer.new_signup(account).deliver_later
-      Sessy::Saas::ApprovalMailer.welcome(account).deliver_later
+      Sessy::Saas::ApprovalMailer.welcome(account).deliver_later if account.approved?
     end
     account
   end
 
   private
 
-  # Approved on the spot: approved_at is the suspension switch, not an
-  # admission gate (the operator nulls it by hand to stop an abusive account).
+  # Approved on the spot unless approval_required: approved_at doubles as the
+  # suspension switch (the operator nulls it by hand to stop an abusive account).
   def create_account
-    Account.create!(name: account_name, retention_days: HOSTED_RETENTION_DAYS, approved_at: Time.current).tap do |account|
+    Account.create!(name: account_name, retention_days: HOSTED_RETENTION_DAYS, approved_at: (Time.current unless approval_required)).tap do |account|
       account.memberships.create!(user: user, role: "owner")
       # The first colour in the palette is what next_available_color picks
       # for an account with no sources yet; skip the query.

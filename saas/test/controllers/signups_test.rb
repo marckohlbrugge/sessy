@@ -1,6 +1,27 @@
 require "test_helper"
 
 class Sessy::Saas::SignupsTest < ActionDispatch::IntegrationTest
+  setup { Sessy::Saas::Signup.approval_required = false }
+  teardown { Sessy::Saas::Signup.approval_required = true }
+
+  test "with approval required, a new signup waits on the pending page until approved" do
+    Sessy::Saas::Signup.approval_required = true
+    sign_up_as "waiting@example.com"
+    post signup_completion_path, params: { name: "Wren" }
+
+    account = Account.where(instance: false).last
+    assert_not account.approved?
+
+    follow_redirect!
+    assert_redirected_to pending_path
+    follow_redirect!
+    assert_select "h1", text: "Your account is waiting for approval"
+
+    account.approve!
+    get source_setup_path(account.sources.sole)
+    assert_response :success
+  end
+
   test "new signup is approved on the spot and lands on its Production source's Setup page" do
     sign_up_as "new@example.com"
 

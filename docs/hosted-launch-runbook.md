@@ -90,6 +90,8 @@ Before the first production launch, create one stack from the published URL in a
 
 ## Suspending accounts
 
+**Manual approval (since SES-29, Dec 2026).** While `Sessy::Saas::Signup.approval_required` is true, new accounts start unapproved: the owner sees a "waiting for approval" page and the operator email says "needs approval". **Approve account** on the admin page lets them in and sends the welcome email. Set it to false to auto-approve again. Domains in `Signup::BLOCKED_EMAIL_DOMAINS` can't sign in or sign up at all.
+
 Signups are approved on the spot: `Signup#complete` creates the account with `approved_at` set and a first source named "Production", redirects the user to that source's Setup page, and sends the welcome email with the same link. Nobody is pending any more; `approved_at` is now the suspension switch. The Stripe checkout with a free trial is the planned abuse control; until it ships, suspension is by hand.
 
 With `ADMIN_EMAIL` set on the hosted env, each signup emails the operator an FYI linking to the admin account page (`/admin/approval?token=...`, a signed token valid for 30 days). That page has a **Suspend account** button: it nulls `approved_at`, so signed-in users see only the "this account is paused" page and the account's webhooks return 404, stopping ingest immediately. Nothing is deleted. **Restore account** on the same page sets `approved_at` again and re-sends the welcome email.

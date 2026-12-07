@@ -5,6 +5,11 @@ class Sessy::Saas::SignupTest < ActiveSupport::TestCase
 
   setup do
     @user = User.create!(email_address: "casey@example.com")
+    Sessy::Saas::Signup.approval_required = false
+  end
+
+  teardown do
+    Sessy::Saas::Signup.approval_required = true
   end
 
   test "complete creates an approved account with one Production source and emails both sides" do
@@ -48,5 +53,25 @@ class Sessy::Saas::SignupTest < ActiveSupport::TestCase
         assert_not signup.complete
       end
     end
+  end
+
+  test "with approval required, complete creates a pending account and emails only the operator" do
+    Sessy::Saas::Signup.approval_required = true
+
+    account = nil
+    assert_enqueued_emails 1 do
+      account = Sessy::Saas::Signup.new(user: @user, name: "Casey").complete
+    end
+
+    assert_not account.approved?
+    assert_enqueued_email_with Sessy::Saas::AdminMailer, :new_signup, args: [ account ]
+  end
+
+  test "blocked_email? matches blocked domains and their subdomains only" do
+    assert Sessy::Saas::Signup.blocked_email?("someone@euploading.com")
+    assert Sessy::Saas::Signup.blocked_email?("someone@EUploading.com")
+    assert Sessy::Saas::Signup.blocked_email?("someone@mx.euploading.com")
+    assert_not Sessy::Saas::Signup.blocked_email?("someone@noteuploading.com")
+    assert_not Sessy::Saas::Signup.blocked_email?("someone@example.com")
   end
 end

@@ -1,6 +1,26 @@
 require "test_helper"
 
 class Sessy::Saas::SessionsTest < ActionDispatch::IntegrationTest
+  test "a blocked email domain gets no user and no code" do
+    assert_no_difference [ -> { User.count }, -> { MagicLink.count } ] do
+      assert_no_enqueued_emails do
+        post session_path, params: { email_address: "probe@euploading.com" }
+      end
+    end
+    assert_redirected_to new_session_path
+  end
+
+  test "a malformed email address gets no user and no code" do
+    [ "a@example.com\r\nbcc: b@example.com", "a@example.com, b@example.com", "a@example.com b@example.com" ].each do |address|
+      assert_no_difference [ -> { User.count }, -> { MagicLink.count } ] do
+        assert_no_enqueued_emails do
+          post session_path, params: { email_address: address }
+        end
+      end
+      assert_redirected_to new_session_path
+    end
+  end
+
   test "full sign-in round trip for an existing member" do
     user = create_member
 

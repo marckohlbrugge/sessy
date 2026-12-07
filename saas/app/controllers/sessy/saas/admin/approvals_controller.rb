@@ -20,7 +20,7 @@ class Sessy::Saas::Admin::ApprovalsController < ApplicationController
       redirect_to admin_approval_path(token: params[:token]), notice: "Account is already active."
     else
       @account.approve!
-      redirect_to admin_approval_path(token: params[:token]), notice: "Account restored. #{@account.users.first&.email_address} has been emailed."
+      redirect_to admin_approval_path(token: params[:token]), notice: "Account approved. #{@account.users.first&.email_address} has been emailed."
     end
   end
 
