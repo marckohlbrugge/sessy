@@ -1,5 +1,20 @@
 require "test_helper"
 
+# Chrome 158 rejects the Storage.clearDataForOrigin(origin: "*") call Capybara
+# 3.40 makes on every reset; clear cookies instead until Capybara catches up.
+module ChromeWildcardStorageReset
+  private
+
+  def execute_cdp(cmd, params = {})
+    super
+  rescue Selenium::WebDriver::Error::InvalidArgumentError
+    raise unless cmd == "Storage.clearDataForOrigin"
+    super("Network.clearBrowserCookies")
+  end
+end
+require "capybara/selenium/driver_specializations/chrome_driver"
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeWildcardStorageReset)
+
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ]
 
