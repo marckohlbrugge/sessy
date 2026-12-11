@@ -50,6 +50,7 @@ module Sessy::Saas::Authentication
   def set_current_session(session_record)
     Current.session = session_record
     Current.user = session_record.user
+    Sentry.set_user(id: Current.user.id, email: Current.user.email_address)
   end
 
   # Stores the path only (not request.url): the Host header is unvalidated in
