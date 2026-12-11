@@ -20,6 +20,6 @@ Sentry.init do |config|
   # A `bin/rails runner` script that crashes (`kamal runner` one-offs) has
   # already shown its error to whoever ran it.
   config.before_send = lambda do |event, _hint|
-    event unless event.tags[:source] == "runner"
+    event unless event.tags[:source].in?(%w[ runner application.runner.railties ])
   end
 end
