@@ -1,30 +1,9 @@
 /*
- * This is a manifest file that'll be compiled into application.css.
- *
- * With Propshaft, assets are served efficiently without preprocessing steps. You can still include
- * application-wide styles in this file, but keep in mind that CSS precedence will follow the standard
- * cascading order, meaning styles declared later in the document or manifest will override earlier ones,
- * depending on specificity.
- *
- * Consider organizing styles into separate files for maintainability.
+ * Plain CSS for markup the app does not write itself: pagy's pagination and
+ * highlight.js's code tokens. Everything else is Tailwind, in
+ * app/assets/tailwind/application.css, which also defines the color
+ * variables used here.
  */
-
-/* Tabs: prevent layout shift when font-weight changes */
-.tab-link {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.tab-link::after {
-  content: attr(data-text);
-  font-weight: 500;
-  height: 0;
-  visibility: hidden;
-  overflow: hidden;
-  pointer-events: none;
-}
 
 /* Pagy pagination */
 .pagy.series-nav {
@@ -42,53 +21,64 @@
   min-width: 2rem;
   height: 2rem;
   padding: 0 0.5rem;
-  border: 1px solid oklch(0 0 0 / 0.1);
-  color: oklch(0.4 0 0);
+  border-radius: 0.375rem;
+  color: var(--ink-2);
   text-decoration: none;
 }
 
 .pagy.series-nav a:hover:not([aria-disabled="true"]) {
-  background: oklch(0.97 0 0);
+  background: var(--well);
+  color: var(--ink);
 }
 
 .pagy.series-nav a[aria-current="page"] {
-  background: oklch(0.15 0 0);
-  border-color: oklch(0.15 0 0);
-  color: white;
+  background: var(--well-strong);
+  color: var(--ink);
 }
 
 .pagy.series-nav a[aria-disabled="true"]:not([aria-current="page"]) {
-  color: oklch(0.7 0 0);
+  color: var(--ink-4);
   cursor: default;
 }
 
-.pagy.series-nav a[role="separator"] {
-  border-color: transparent;
-}
-
+/* Fingers get 40px targets, and only previous, current and next. */
 @media (max-width: 639px) {
+  .pagy.series-nav {
+    font-size: 1rem;
+  }
+
+  .pagy.series-nav a {
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+  }
+
   .pagy.series-nav a:not([aria-current="page"]):not([aria-label]) {
     display: none;
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .pagy.series-nav a {
-    border-color: oklch(1 0 0 / 0.1);
-    color: oklch(0.7 0 0);
-  }
+/* highlight.js: a few muted token colors that follow the color scheme. */
+.hljs-comment,
+.hljs-quote {
+  color: var(--ink-3);
+}
 
-  .pagy.series-nav a:hover:not([aria-disabled="true"]) {
-    background: oklch(1 0 0 / 0.05);
-  }
+.hljs-keyword,
+.hljs-title,
+.hljs-title.class_,
+.hljs-built_in,
+.hljs-symbol,
+.hljs-attr {
+  color: var(--info-ink);
+}
 
-  .pagy.series-nav a[aria-current="page"] {
-    background: oklch(0.9 0 0);
-    border-color: oklch(0.9 0 0);
-    color: oklch(0.1 0 0);
-  }
+.hljs-string,
+.hljs-regexp {
+  color: var(--success-ink);
+}
 
-  .pagy.series-nav a[aria-disabled="true"]:not([aria-current="page"]) {
-    color: oklch(0.4 0 0);
-  }
+.hljs-number,
+.hljs-literal {
+  color: var(--ink-2);
 }

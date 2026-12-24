@@ -1,11 +1,253 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&display=swap");
 @import "tailwindcss";
 @source "../../helpers";
 
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+/* Inter (SIL Open Font License 1.1), served from this app: no request to a font CDN. */
+@font-face {
+  font-family: "InterVariable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("InterVariable.woff2") format("woff2");
 }
 
-html {
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "ss03";
+@theme {
+  --font-sans: "InterVariable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans--font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "ss03";
+}
+
+/*
+ * Semantic colors. Views use these names (bg-canvas, text-ink-2, border-line)
+ * and the values below flip with the color scheme, so no view needs a dark:
+ * twin for a neutral.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-well: var(--well);
+  --color-well-strong: var(--well-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
+  --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-tint: var(--danger-tint);
+  --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
+  --color-warning-tint: var(--warning-tint);
+  --color-success: var(--success);
+  --color-success-ink: var(--success-ink);
+  --color-success-tint: var(--success-tint);
+  --color-info: var(--info);
+  --color-info-ink: var(--info-ink);
+  --color-info-tint: var(--info-tint);
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Page, raised surfaces (menus, inputs, buttons) and recessed wells. */
+  --canvas: oklch(1 0 0);
+  --surface: oklch(1 0 0);
+  --surface-hover: oklch(0.975 0.001 286);
+  --well: oklch(0.141 0.005 286 / 0.04);
+  --well-strong: oklch(0.141 0.005 286 / 0.08);
+
+  /* Text, strongest to weakest. ink-4 is for placeholders and decoration only. */
+  --ink: oklch(0.21 0.006 286);
+  --ink-2: oklch(0.42 0.015 286);
+  --ink-3: oklch(0.535 0.016 286);
+  --ink-4: oklch(0.705 0.015 286);
+
+  --line: oklch(0.141 0.005 286 / 0.1);
+  --line-soft: oklch(0.141 0.005 286 / 0.06);
+  --line-strong: oklch(0.141 0.005 286 / 0.2);
+
+  /* Status: a fill for dots and meters, an ink for text, a tint behind it. */
+  --danger: oklch(0.637 0.237 25.3);
+  --danger-ink: oklch(0.505 0.213 27.5);
+  --danger-tint: oklch(0.637 0.237 25.3 / 0.1);
+  --warning: oklch(0.769 0.188 70);
+  --warning-ink: oklch(0.52 0.15 55);
+  --warning-tint: oklch(0.769 0.188 70 / 0.14);
+  --success: oklch(0.696 0.17 162.5);
+  --success-ink: oklch(0.48 0.115 165.6);
+  --success-tint: oklch(0.696 0.17 162.5 / 0.12);
+  --info: oklch(0.685 0.169 237.3);
+  --info-ink: oklch(0.5 0.134 242.7);
+  --info-tint: oklch(0.685 0.169 237.3 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: oklch(0.155 0.005 286);
+    --surface: oklch(0.21 0.006 286);
+    --surface-hover: oklch(0.25 0.006 286);
+    --well: oklch(1 0 0 / 0.05);
+    --well-strong: oklch(1 0 0 / 0.09);
+
+    --ink: oklch(0.955 0.001 286);
+    --ink-2: oklch(0.74 0.012 286);
+    --ink-3: oklch(0.62 0.014 286);
+    --ink-4: oklch(0.46 0.014 286);
+
+    --line: oklch(1 0 0 / 0.1);
+    --line-soft: oklch(1 0 0 / 0.06);
+    --line-strong: oklch(1 0 0 / 0.2);
+
+    --danger: oklch(0.62 0.2 25);
+    --danger-ink: oklch(0.74 0.17 22);
+    --danger-tint: oklch(0.62 0.2 25 / 0.16);
+    --warning: oklch(0.75 0.16 75);
+    --warning-ink: oklch(0.82 0.15 82);
+    --warning-tint: oklch(0.75 0.16 75 / 0.14);
+    --success: oklch(0.66 0.15 162);
+    --success-ink: oklch(0.77 0.15 163);
+    --success-tint: oklch(0.66 0.15 162 / 0.14);
+    --info: oklch(0.66 0.15 237);
+    --info-ink: oklch(0.76 0.13 233);
+    --info-tint: oklch(0.66 0.15 237 / 0.14);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  a, button, input, select, summary, label {
+    touch-action: manipulation;
+  }
+
+  /* One focus ring for links and anything else that has none of its own. */
+  :where(a, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  ::selection {
+    background: oklch(0.685 0.169 237.3 / 0.25);
+  }
+
+  /* Turbo's page-load bar, in the app's ink instead of the default blue. */
+  .turbo-progress-bar {
+    height: 2px;
+    background: var(--ink);
+  }
+}
+
+/* ---------------------------------------------------------------- Controls */
+
+/* One button height: 40px where fingers tap, 32px from the sm breakpoint up. */
+@utility btn {
+  @apply relative inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-base font-medium whitespace-nowrap select-none sm:h-8 sm:text-sm;
+  @apply transition-[scale] duration-150 ease-out active:scale-[0.97];
+  @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink;
+  @apply disabled:pointer-events-none disabled:opacity-50;
+}
+
+@utility btn-primary {
+  @apply bg-ink text-canvas hover:bg-ink/85;
+}
+
+@utility btn-secondary {
+  @apply border border-line bg-surface text-ink hover:bg-surface-hover;
+}
+
+@utility btn-ghost {
+  @apply text-ink-2 hover:bg-well hover:text-ink;
+}
+
+@utility btn-danger {
+  @apply border border-line bg-surface text-danger-ink hover:bg-danger-tint;
+}
+
+/* A square button holding one icon. Always give it an aria-label. */
+@utility btn-icon {
+  @apply w-10 px-0 sm:w-8;
+}
+
+/* Text inputs and selects. 16px wherever the pointer is coarse, so iOS does not zoom in on focus. */
+@utility field {
+  @apply h-10 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-base text-ink placeholder:text-ink-4 sm:h-8 pointer-fine:text-sm;
+  @apply hover:border-line-strong focus:border-transparent focus:outline-2 focus:-outline-offset-1 focus:outline-ink;
+}
+
+@utility field-label {
+  @apply block text-base font-medium text-ink sm:text-sm;
+}
+
+@utility field-hint {
+  @apply text-sm text-ink-3;
+}
+
+/* ------------------------------------------------------------------- Text */
+
+/* Body copy: 16px on phones, 14px in the denser desktop layout. */
+@utility text-ui {
+  @apply text-base sm:text-sm;
+}
+
+@utility link {
+  @apply cursor-pointer text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink;
+}
+
+@utility code {
+  @apply rounded bg-well px-1 py-0.5 font-mono text-[0.9em] text-ink;
+}
+
+@utility kbd {
+  @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-well px-1 font-sans text-[0.6875rem] font-medium text-ink-3;
+}
+
+/* ----------------------------------------------------------------- Pieces */
+
+@utility badge {
+  @apply inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-sm font-medium whitespace-nowrap sm:text-xs;
+}
+
+/* A filter toggle: an sr-only checkbox with this on the span after it. */
+@utility chip {
+  @apply inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2.5 text-sm whitespace-nowrap text-ink-2 select-none hover:bg-well hover:text-ink sm:h-7;
+  @apply peer-checked:border-ink peer-checked:bg-ink peer-checked:text-canvas;
+  @apply peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink;
+}
+
+/* Popover panels (menus). Shadows do nothing on a dark canvas, so the ring carries it there. */
+@utility menu {
+  @apply absolute z-50 min-w-56 rounded-lg bg-surface p-1 text-ink shadow-lg ring-1 ring-line dark:shadow-none dark:ring-line-strong;
+}
+
+@utility menu-item {
+  @apply flex h-10 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-base text-ink hover:bg-well focus-visible:bg-well focus-visible:outline-none sm:h-8 sm:text-sm;
+}
+
+@utility menu-label {
+  @apply px-2 pt-2 pb-1 text-xs font-medium text-ink-3;
+}
+
+/* A notice that needs reading: setup prompts, health warnings, one-time secrets. */
+@utility callout {
+  @apply rounded-lg border border-line px-4 py-3 text-ui;
+}
+
+/* Code samples and one-off preformatted text. */
+@utility codeblock {
+  @apply overflow-x-auto rounded-lg border border-line bg-well px-3.5 py-3 font-mono text-[0.8125rem]/5 text-ink;
+}
+
+/* Section headings inside a page. */
+@utility section-title {
+  @apply text-base font-medium text-ink sm:text-sm;
+}
+
+/* The page's width and gutters, shared by the header and every page. */
+@utility page {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
 }
