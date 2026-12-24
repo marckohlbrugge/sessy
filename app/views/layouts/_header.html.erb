@@ -1,17 +1,79 @@
-<header class="border-b border-zinc-950/10 dark:border-white/10">
-  <nav class="mx-auto max-w-6xl px-4 py-3 flex justify-between items-center sm:px-6">
-    <%= link_to root_path, class: "flex items-center text-sm font-semibold", "aria-label": "Homepage" do %>
-      <%= image_tag "wordmark.svg", class: "h-5 w-auto dark:invert", alt: "Sessy" %>
-    <% end %>
-    <%= render "layouts/saas_badge" if Sessy.saas? %>
-    <div class="flex items-center gap-4">
-      <%= link_to "API keys", api_keys_path, class: "text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100" %>
-      <%= link_to "GitHub", "https://github.com/marckohlbrugge/sessy", target: "_blank", class: "text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100" %>
-      <% if Sessy.saas? && Current.user %>
-        <%= button_to "Sign out", session_path, method: :delete,
-              class: "text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100",
-              form: { class: "inline" } %>
+<%#
+  One header for every page: where you are on the left (the wordmark, then the
+  source you are in), how to get elsewhere on the right (search across every
+  source, then a menu). A source page adds its tabs as a second row through
+  content_for :tabs, so the page below starts with content.
+%>
+<% current_source = @source if @source&.persisted? %>
+<header class="border-b border-line">
+  <div class="page flex h-12 items-center justify-between gap-3">
+    <div class="flex min-w-0 items-center gap-2">
+      <%= link_to root_path, class: "flex shrink-0 items-center rounded-sm", "aria-label": "Homepage" do %>
+        <%= image_tag "wordmark.svg", class: "h-4.5 w-auto dark:invert", alt: "Sessy" %>
+      <% end %>
+
+      <% if current_source %>
+        <span class="text-ink-4" aria-hidden="true">/</span>
+        <%= render "layouts/source_switcher", source: current_source %>
       <% end %>
     </div>
-  </nav>
+
+    <div class="flex shrink-0 items-center gap-1">
+      <% unless controller_name == "searches" %>
+      <%= form_with url: search_path, method: :get, role: "search", class: "relative max-sm:hidden" do %>
+        <%= icon "magnifying-glass", class: "pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3" %>
+        <%= search_field_tag :q, nil,
+              id: "global-search",
+              placeholder: "Search all sources…",
+              autocomplete: "off", spellcheck: false, enterkeyhint: "search",
+              class: "field w-52 pr-12 pl-8 lg:w-64 [&::-webkit-search-cancel-button]:hidden",
+              "aria-label": "Search all sources by recipient, subject or SES message ID",
+              data: { hotkey: "Meta+k Control+k" } %>
+        <kbd class="kbd pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2" data-hotkeys-target="modifierLabel">⌘K</kbd>
+      <% end %>
+
+      <%= link_to search_path, class: "btn btn-ghost btn-icon sm:hidden", "aria-label": "Search all sources" do %>
+        <%= icon "magnifying-glass" %>
+      <% end %>
+      <% end %>
+
+      <%= link_to "API keys", api_keys_path,
+            class: class_names("btn btn-ghost max-md:hidden", "text-ink": controller_name == "api_keys"),
+            aria: { current: ("page" if controller_name == "api_keys") } %>
+
+      <div class="relative" data-controller="menu">
+        <button type="button" class="btn btn-ghost btn-icon" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"
+                data-menu-target="button" data-action="menu#toggle">
+          <%= icon "ellipsis-horizontal" %>
+        </button>
+
+        <div class="menu top-full right-0 mt-1.5 origin-top-right transition-[opacity,scale] duration-150 ease-out starting:scale-[0.97] starting:opacity-0"
+             role="menu" aria-label="Menu" hidden data-menu-target="panel">
+          <% if Sessy.saas? && Current.user %>
+            <div class="menu-label truncate"><%= Current.user.email_address %></div>
+          <% end %>
+          <%= link_to "Sources", root_path, role: "menuitem", class: "menu-item" %>
+          <%= link_to "API keys", api_keys_path, role: "menuitem", class: "menu-item" %>
+          <%= link_to "Connect an AI agent", mcp_docs_path, role: "menuitem", class: "menu-item" %>
+          <%= link_to "https://github.com/marckohlbrugge/sessy", target: "_blank", rel: "noopener", role: "menuitem", class: "menu-item" do %>
+            GitHub
+            <%= icon "arrow-up-right", class: "text-ink-3" %>
+          <% end %>
+          <% if Sessy.saas? %>
+            <%= render "layouts/saas_badge" %>
+            <% if Current.user %>
+              <hr class="-mx-1 my-1 border-line-soft">
+              <%= button_to "Sign out", session_path, method: :delete, class: "menu-item", role: "menuitem" %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <% if content_for?(:tabs) %>
+    <div class="page">
+      <%= yield :tabs %>
+    </div>
+  <% end %>
 </header>

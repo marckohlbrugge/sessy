@@ -1,16 +1,27 @@
-<%
-  tabs = [
-    { name: "Overview", path: source_path(source), key: :overview },
-    { name: "Activity", path: source_events_path(source), key: :activity },
-    { name: "Setup", path: source_setup_path(source), key: :setup },
-    { name: "Settings", path: edit_source_path(source), key: :settings }
-  ]
+<%# locals: (source:, active:) %>
+<%#
+  Until the first event arrives a source has no data, so its tabs are the
+  setup guide and its settings. After that the guide has done its job and
+  lives on as the Connection section of Settings.
 %>
-
-<nav class="flex gap-5 border-b border-zinc-950/10 dark:border-white/10">
-  <% tabs.each do |tab| %>
-    <%= link_to tab[:name], tab[:path],
-        data: { text: tab[:name] },
-        class: "tab-link py-2 text-sm -mb-px #{active == tab[:key] ? 'border-b border-zinc-900 dark:border-zinc-100 font-medium' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'}" %>
+<%
+  tabs = if source.setup_status == :complete
+    [
+      [ "Overview", source_path(source), :overview ],
+      [ "Activity", source_events_path(source), :activity ],
+      [ "Settings", edit_source_path(source), :settings ]
+    ]
+  else
+    [
+      [ "Setup", source_setup_path(source), :setup ],
+      [ "Settings", edit_source_path(source), :settings ]
+    ]
+  end
+%>
+<nav class="-mb-px flex gap-5 overflow-x-auto" aria-label="<%= source.name_in_database %>">
+  <% tabs.each do |name, path, key| %>
+    <%= link_to name, path,
+          aria: { current: ("page" if active == key) },
+          class: "shrink-0 border-b-2 border-transparent py-2.5 text-ink-3 hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink sm:py-2" %>
   <% end %>
 </nav>

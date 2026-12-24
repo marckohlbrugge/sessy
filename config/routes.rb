@@ -33,6 +33,9 @@ Rails.application.routes.draw do
 
   resources :api_keys, only: [ :index, :create, :destroy ]
 
+  # Recipient, subject or SES message id, across every source
+  resource :search, only: :show
+
   # Dashboard
   resources :sources, only: [ :index, :new, :create, :show, :edit, :update, :destroy ] do
     resource :setup, only: [ :show, :update ]

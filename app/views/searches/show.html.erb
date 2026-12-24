@@ -1,0 +1,54 @@
+<% page_title(@query.present? ? "Search: #{@query}" : "Search") %>
+<% period = Event.date_range_presets.fetch(Event.normalized_date_range_preset(params)).downcase %>
+
+<div class="page py-6 sm:py-8">
+  <h1 class="text-lg font-semibold">Search all sources</h1>
+
+  <%= form_with url: search_path, method: :get, role: "search", class: "mt-4 flex flex-wrap items-center gap-2" do %>
+    <div class="relative min-w-0 grow basis-full sm:max-w-md sm:basis-72">
+      <%= icon "magnifying-glass", class: "pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3" %>
+      <%= search_field_tag :q, @query,
+            id: "global-search",
+            placeholder: "Recipient, subject or SES message ID",
+            autocomplete: "off", spellcheck: false, autocapitalize: "none", enterkeyhint: "search",
+            autofocus: @query.blank?,
+            class: "field pr-12 pl-8 [&::-webkit-search-cancel-button]:hidden",
+            "aria-label": "Search all sources by recipient, subject or SES message ID",
+            data: { hotkey: "Meta+k Control+k /" } %>
+      <kbd class="kbd pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 pointer-coarse:hidden" data-hotkeys-target="modifierLabel">⌘K</kbd>
+    </div>
+
+    <span class="inline-grid grid-cols-[1fr_--spacing(8)] max-sm:grow">
+      <%= select_tag :date_range,
+            options_for_select(Event.date_range_presets.map { |key, label| [ label, key ] }, Event.normalized_date_range_preset(params)),
+            class: "field col-span-full row-start-1 cursor-pointer appearance-none pr-8",
+            "aria-label": "Period",
+            onchange: "this.form.requestSubmit()" %>
+      <svg viewBox="0 0 8 5" width="8" height="5" fill="none" class="pointer-events-none col-start-2 row-start-1 place-self-center stroke-ink-3" aria-hidden="true">
+        <path d="M.5.5 4 4 7.5.5" />
+      </svg>
+    </span>
+
+    <%= button_tag "Search", type: "submit", name: nil, class: "btn btn-primary" %>
+  <% end %>
+
+  <div class="mt-6">
+    <% if @query.blank? %>
+      <p class="max-w-[60ch] text-pretty text-ink-3" data-empty="prompt">
+        Find what happened to an email without knowing which source sent it. Search by part of a recipient address or subject, or paste an SES message ID to open that email.
+      </p>
+    <% elsif @events.any? %>
+      <%= render "events/list", events: @events, pagy: @pagy, show_source: true %>
+    <% else %>
+      <div class="py-16 text-center" data-empty="filtered">
+        <p class="font-medium">Nothing matches “<%= @query %>”</p>
+        <p class="mt-1 text-pretty text-ink-3">No recipient or subject in the <%= period %> contains it.</p>
+        <% unless params[:date_range] == "all_time" %>
+          <div class="mt-4">
+            <%= link_to "Search all time", search_path(q: @query, date_range: "all_time"), class: "btn btn-secondary" %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
