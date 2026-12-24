@@ -3,7 +3,7 @@ class McpServer::GetMessage < McpServer::BaseTool
 
   tool_name "get_message"
   title "Get message"
-  description "Fetch one email by its ses_message_id (from search_events results): subject, sender, destinations, SES tags, and the per-recipient event timeline including bounce/complaint diagnostics (first #{EVENTS_LIMIT} events; events_truncated flags the rest — use search_events to page through them)."
+  description "Fetch one email by its ses_message_id (from search_events results): subject, sender, destinations, SES tags, and the per-recipient event timeline including bounce/complaint diagnostics (first #{EVENTS_LIMIT} events; events_truncated flags the rest: use search_events to page through them)."
   input_schema(
     properties: {
       ses_message_id: { type: "string", description: "SES message id from search_events results" }

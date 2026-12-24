@@ -1,0 +1,35 @@
+<%# locals: (source:) %>
+<%#
+  The source you are in, and one click to any other. Switching from Activity
+  lands on the other source's Activity; from anywhere else, on its home.
+%>
+<% sources = Current.account.sources.alphabetically %>
+<div class="relative min-w-0" data-controller="menu">
+  <button type="button" class="btn btn-ghost min-w-0 px-2 text-ink" aria-haspopup="menu" aria-expanded="false"
+          aria-label="Switch source, current: <%= source.name_in_database %>"
+          data-menu-target="button" data-action="menu#toggle">
+    <span class="size-2 shrink-0 rounded-full <%= source.color_class %>"></span>
+    <span class="truncate"><%= source.name_in_database %></span>
+    <%= icon "chevron-up-down", class: "text-ink-3" %>
+  </button>
+
+  <div class="menu top-full left-0 mt-1.5 max-w-[calc(100vw-2rem)] origin-top-left transition-[opacity,scale] duration-150 ease-out starting:scale-[0.97] starting:opacity-0"
+       role="menu" aria-label="Sources" hidden data-menu-target="panel">
+    <div class="max-h-[60vh] overflow-y-auto">
+      <% sources.each do |other| %>
+        <%= link_to (controller_name == "events" && other.setup_status == :complete ? source_events_path(other) : source_path(other)),
+              role: "menuitem", class: "menu-item", aria: { current: ("true" if other == source) } do %>
+          <span class="size-2 shrink-0 rounded-full <%= other.color_class %>"></span>
+          <span class="min-w-0 flex-1 truncate"><%= other.name_in_database %></span>
+          <%= icon "check", class: "text-ink-2" if other == source %>
+        <% end %>
+      <% end %>
+    </div>
+    <hr class="-mx-1 my-1 border-line-soft">
+    <%= link_to "All sources", sources_path, role: "menuitem", class: "menu-item" %>
+    <%= link_to new_source_path, role: "menuitem", class: "menu-item" do %>
+      <%= icon "plus", class: "text-ink-3" %>
+      New source
+    <% end %>
+  </div>
+</div>

@@ -1,92 +1,129 @@
-<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-  <div class="mb-4">
-    <%= link_to source_events_path(@source), class: "text-sm text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-100" do %>
-      &larr; Back to Activity
-    <% end %>
-    <h1 class="text-lg font-semibold mt-2">Message details</h1>
-  </div>
+<% subject = @message.subject.presence || "(no subject)" %>
+<% page_title subject, @source.name %>
 
-  <dl class="text-sm">
-    <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5 flex gap-4">
-      <dt class="w-28 shrink-0 text-zinc-500 dark:text-zinc-400">Subject</dt>
-      <dd class="font-medium"><%= @message.subject || "[no subject]" %></dd>
-    </div>
+<%= render layout: "sources/layout", locals: { source: @source, active: :activity } do %>
+  <%
+    events = @message.events.sort_by { |event| [ event.event_at, event.id ] }
+    recipients = (@message.destination_emails.map(&:downcase) | events.map(&:recipient_email)).uniq
+  %>
 
-    <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5 flex gap-4">
-      <dt class="w-28 shrink-0 text-zinc-500 dark:text-zinc-400">From</dt>
-      <dd><%= @message.source_email %></dd>
-    </div>
+  <%= link_to source_events_path(@source), class: "inline-flex items-center gap-1.5 rounded-sm text-sm text-ink-3 hover:text-ink",
+        data: { controller: "back-link", back_link_search_path_value: search_path, back_link_search_label_value: "Search results" } do %>
+    <%= icon "arrow-left" %>
+    <span data-back-link-target="label">Activity</span>
+  <% end %>
 
-    <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5 flex gap-4">
-      <dt class="w-28 shrink-0 text-zinc-500 dark:text-zinc-400">To</dt>
-      <dd>
-        <% @message.destination_emails.each do |email| %>
-          <div><%= email %></div>
+  <div class="mt-3 grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="min-w-0">
+      <h1 class="text-xl font-semibold text-balance wrap-anywhere"><%= subject %></h1>
+
+      <%# Where each recipient's copy of this email stands: its latest event, and a way to their other email. %>
+      <ul role="list" class="mt-4 divide-y divide-line-soft border-y border-line-soft" data-recipients>
+        <% recipients.each do |recipient| %>
+          <% latest = events.reverse.find { |event| event.recipient_email == recipient } %>
+          <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+            <span class="min-w-0 truncate font-medium"><%= recipient %></span>
+            <span class="flex items-center gap-4">
+              <% if latest %>
+                <%= render "events/status", event: latest %>
+              <% else %>
+                <span class="text-ink-3">No events yet</span>
+              <% end %>
+              <%= link_to "All their email", source_events_path(@source, query: recipient), class: "link text-sm whitespace-nowrap" %>
+            </span>
+          </li>
         <% end %>
-      </dd>
-    </div>
+      </ul>
 
-    <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5 flex gap-4">
-      <dt class="w-28 shrink-0 text-zinc-500 dark:text-zinc-400">Sent at</dt>
-      <dd class="tabular-nums"><%= @message.sent_at ? local_time(@message.sent_at, format: :message_timestamp) : "N/A" %></dd>
-    </div>
-
-    <% if @message.tags.present? %>
-      <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5 flex gap-4">
-        <dt class="w-28 shrink-0 text-zinc-500 dark:text-zinc-400">Tags</dt>
-        <dd class="flex flex-wrap gap-1">
-          <% @message.tags.each do |key, value| %>
-            <span class="inline-flex items-center bg-zinc-100 dark:bg-white/5 px-1.5 py-0.5 text-sm font-mono"><%= key %>=<%= Array(value).join(", ") %></span>
-          <% end %>
-        </dd>
-      </div>
-    <% end %>
-
-    <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5 flex gap-4">
-      <dt class="w-28 shrink-0 text-zinc-500 dark:text-zinc-400">SES ID</dt>
-      <dd class="font-mono break-all text-zinc-600 dark:text-zinc-300"><%= @message.ses_message_id %></dd>
-    </div>
-
-    <div class="py-2.5 border-b border-zinc-950/5 dark:border-white/5">
-      <dt class="text-zinc-500 dark:text-zinc-400 mb-2">Events (<%= @message.events_count %>)</dt>
-      <dd class="space-y-1">
-        <% @message.events.reverse_chronologically.each do |event| %>
-          <div class="py-1.5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <span class="inline-flex items-center px-1.5 py-0.5 text-sm font-medium <%= event_badge_classes(event) %>">
-                  <%= event_label(event) %>
-                </span>
-                <div class="flex items-center gap-1.5">
-                  <span class="size-4 rounded-full bg-zinc-200 dark:bg-zinc-700 inline-block"><img src="<%= gravatar_url(event.recipient_email) %>" alt="" class="size-4 rounded-full"></span>
-                  <span><%= event.recipient_email %></span>
-                </div>
-              </div>
-              <span class="text-zinc-500 dark:text-zinc-400 tabular-nums"><%= local_time(event.event_at, format: :event_timestamp) %></span>
+      <h2 class="section-title mt-8">Timeline</h2>
+      <ol role="list" class="mt-3" data-timeline>
+        <% events.each_with_index do |event, index| %>
+          <li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3" data-event="<%= event.event_type %>">
+            <div class="flex flex-col items-center pt-1.5 text-ui" aria-hidden="true">
+              <span class="size-2 shrink-0 rounded-full <%= event_dot_class(event.event_type) %>"></span>
+              <% unless index == events.size - 1 %>
+                <span class="mt-1.5 w-px grow bg-line"></span>
+              <% end %>
             </div>
-            <% if event.diagnostics? %>
-              <div class="mt-1.5 ml-2 border-l-2 border-zinc-200 dark:border-zinc-700 pl-3 text-sm">
-                <% if (reason = event_reason_label(event)) %>
-                  <span class="text-zinc-700 dark:text-zinc-200"><%= reason %></span>
-                  <% if event.smtp_status %>
-                    <span class="text-zinc-400 dark:text-zinc-500 tabular-nums">&middot; <%= event.smtp_status %></span>
+
+            <div class="min-w-0 pb-5">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+                <p class="<%= event_text_class(event) %>">
+                  <span class="font-medium"><%= event_label(event) %></span>
+                  <% if recipients.many? %>
+                    <span class="text-ink-3">to <%= event.recipient_email %></span>
                   <% end %>
-                <% end %>
-                <% if event.diagnostic_code %>
-                  <p class="mt-0.5 font-mono break-words text-zinc-500 dark:text-zinc-400"><%= event.diagnostic_code %></p>
-                <% end %>
+                </p>
+                <p class="text-sm whitespace-nowrap text-ink-3 tabular-nums"><%= local_time(event.event_at, format: :event_timestamp) %></p>
               </div>
-            <% end %>
+
+              <% if event.event_type == "click" && event.event_data["link"].present? %>
+                <p class="mt-0.5 truncate text-sm text-ink-3"><%= event.event_data["link"] %></p>
+              <% end %>
+
+              <% if event.diagnostics? %>
+                <div class="mt-2 rounded-lg bg-well px-3.5 py-3 text-sm" data-diagnostics>
+                  <% if (reason = event_reason_label(event)) %>
+                    <p class="text-ink">
+                      <span class="font-medium" data-reason><%= reason %></span>
+                      <% if event.smtp_status %>
+                        <span class="text-ink-3 tabular-nums" data-smtp-status><span aria-hidden="true">·</span> SMTP <%= event.smtp_status %></span>
+                      <% end %>
+                    </p>
+                  <% end %>
+                  <% if event.diagnostic_code %>
+                    <p class="mt-1 font-mono text-[0.8125rem]/5 wrap-anywhere text-ink-2" data-diagnostic-code><%= event.diagnostic_code %></p>
+                  <% end %>
+                </div>
+              <% end %>
+
+              <% if (guidance = event_guidance(event)) %>
+                <p class="mt-2 max-w-[65ch] text-sm text-pretty text-ink-2" data-guidance><%= guidance %></p>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+    </div>
+
+    <aside class="min-w-0">
+      <h2 class="section-title">Details</h2>
+      <dl class="mt-3 divide-y divide-line-soft border-y border-line-soft text-sm">
+        <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2.5">
+          <dt class="text-ink-3">From</dt>
+          <dd class="wrap-anywhere"><%= @message.source_email.presence || "Unknown" %></dd>
+        </div>
+        <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2.5">
+          <dt class="text-ink-3">To</dt>
+          <dd class="wrap-anywhere"><%= safe_join(@message.destination_emails, tag.br) %></dd>
+        </div>
+        <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2.5">
+          <dt class="text-ink-3">Sent</dt>
+          <dd class="tabular-nums"><%= @message.sent_at ? local_time(@message.sent_at, format: :message_timestamp) : "Unknown" %></dd>
+        </div>
+        <% if @message.tags.present? %>
+          <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2.5">
+            <dt class="text-ink-3">Tags</dt>
+            <dd class="flex flex-wrap gap-1">
+              <% @message.tags.each do |key, value| %>
+                <span class="code wrap-anywhere"><%= key %>=<%= Array(value).join(", ") %></span>
+              <% end %>
+            </dd>
           </div>
         <% end %>
-      </dd>
-    </div>
+        <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2.5">
+          <dt class="text-ink-3">SES ID</dt>
+          <dd class="flex items-start gap-1">
+            <span class="min-w-0 font-mono text-[0.8125rem]/5 break-all text-ink-2"><%= @message.ses_message_id %></span>
+            <%= copy_button @message.ses_message_id, label: "Copy SES message ID", class: "-my-1.5 sm:-my-1" %>
+          </dd>
+        </div>
+      </dl>
 
-    <div class="py-2.5">
-      <details>
-        <summary class="text-zinc-500 dark:text-zinc-400 cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-200">Mail metadata</summary>
-        <pre class="mt-2 text-sm p-3 bg-zinc-50 dark:bg-white/5 overflow-x-auto font-mono text-zinc-700 dark:text-zinc-300"><%= JSON.pretty_generate(@message.mail_metadata) %></pre>
+      <details class="mt-4 text-sm">
+        <summary class="cursor-pointer rounded-sm text-ink-3 select-none hover:text-ink">Raw mail metadata</summary>
+        <pre class="codeblock mt-2"><%= JSON.pretty_generate(@message.mail_metadata) %></pre>
       </details>
-    </div>
-  </dl>
-</div>
+    </aside>
+  </div>
+<% end %>

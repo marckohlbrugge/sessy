@@ -5,25 +5,28 @@
   reopened read-only through ?step=, which renders it without the live line
   or the region form.
 %>
-<%= render layout: "sources/layout", locals: { source: @source, active: :setup } do %>
+<% page_title "Setup", @source.name %>
+
+<%# Once a source receives events the guide is reached from Settings, so that is the tab it sits under. %>
+<%= render layout: "sources/layout", locals: { source: @source, active: (@source.setup_status == :complete ? :settings : :setup) } do %>
   <% readonly = @step != @current_step %>
-  <div class="mx-auto max-w-xl text-sm">
+  <div class="max-w-xl py-2 sm:py-4">
     <%= render "progress", current: @current_step %>
 
-    <div class="mt-8">
+    <div class="mt-6">
       <%= render "step_#{%w[connect send done][@step - 1]}", source: @source, readonly: readonly %>
     </div>
 
     <% if @step > 1 || readonly %>
-      <nav aria-label="Other steps" class="mt-10 flex flex-wrap justify-between gap-3 text-zinc-500 dark:text-zinc-400">
+      <nav aria-label="Other steps" class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
         <% if @step > 1 %>
-          <%= link_to source_setup_path(@source, step: @step - 1), class: "hover:text-zinc-950 dark:hover:text-white" do %>
-            <span aria-hidden="true">&larr;</span> Show step <%= @step - 1 %>
+          <%= link_to source_setup_path(@source, step: @step - 1), class: "inline-flex items-center gap-1.5 rounded-sm text-ink-3 hover:text-ink" do %>
+            <%= icon "arrow-left" %> Show step <%= @step - 1 %>
           <% end %>
         <% end %>
         <% if readonly %>
-          <%= link_to source_setup_path(@source), class: "ml-auto font-medium text-zinc-950 dark:text-white" do %>
-            Continue to step <%= @current_step %> <span aria-hidden="true">&rarr;</span>
+          <%= link_to source_setup_path(@source), class: "ml-auto inline-flex items-center gap-1.5 rounded-sm font-medium text-ink" do %>
+            Continue to step <%= @current_step %> <%= icon "arrow-right" %>
           <% end %>
         <% end %>
       </nav>

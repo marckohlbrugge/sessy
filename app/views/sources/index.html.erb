@@ -1,79 +1,106 @@
-<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-  <div class="flex justify-between items-center">
-    <h1 class="text-lg font-semibold">Sources</h1>
-    <%= link_to "Add Source", new_source_path, class: "px-2.5 py-1 text-sm border border-zinc-950/10 hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-white/5" %>
-  </div>
+<% page_title "Sources" %>
 
-  <% if @sources.any? %>
-    <div class="-mx-4 -my-2 overflow-x-auto whitespace-nowrap sm:-mx-6 mt-6">
-      <div class="inline-block min-w-full px-4 py-2 align-middle sm:px-6">
-        <table class="min-w-full text-sm">
-          <thead>
-            <tr class="border-b border-zinc-950/10 dark:border-white/10">
-              <th class="py-2 pr-3 text-left text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400">Name</th>
-              <th class="py-2 pr-3 text-right text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400">Messages</th>
-              <th class="py-2 pr-3 text-right text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400 hidden sm:table-cell">Sent <span class="font-normal text-zinc-400 dark:text-zinc-500">30d</span></th>
-              <th class="py-2 pr-3 text-right text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400 hidden sm:table-cell">Bounce rate</th>
-              <th class="py-2 pr-3 text-right text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400 hidden sm:table-cell">Complaint rate</th>
-              <th class="py-2 pr-3 text-right text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400 hidden md:table-cell">Last activity</th>
-              <th class="py-2 text-right text-sm font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400 w-8"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <% @sources.each do |source| %>
-              <% stats = @source_stats[source.id] || {} %>
-              <tr class="border-b border-zinc-950/5 dark:border-white/5 hover:bg-zinc-50 dark:hover:bg-white/[0.02] cursor-pointer" onclick="Turbo.visit('<%= source_path(source) %>')">
-                <td class="py-2.5 pr-3">
-                  <%= link_to source_path(source), class: "flex items-center gap-2.5" do %>
-                    <span class="size-2.5 rounded-full <%= source.color_class %>"></span>
-                    <span class="font-medium"><%= source.name %></span>
-                  <% end %>
-                </td>
-                <td class="py-2.5 pr-3 text-right tabular-nums text-zinc-500 dark:text-zinc-400"><%= number_with_delimiter(source.messages_count) %></td>
-                <td class="py-2.5 pr-3 text-right tabular-nums text-zinc-500 dark:text-zinc-400 hidden sm:table-cell">
-                  <% if stats[:sent_30d]&.positive? %>
-                    <%= number_with_delimiter(stats[:sent_30d]) %>
+<div class="page py-6 sm:py-8">
+  <% if @sources.empty? %>
+    <%= render "sources/welcome", source: @source %>
+  <% else %>
+    <% columns = "sm:grid-cols-[minmax(0,1fr)_10rem_8.5rem_8.5rem] md:grid-cols-[minmax(0,1fr)_10rem_8.5rem_8.5rem_7rem]" %>
+
+    <div class="flex items-center justify-between gap-4">
+      <h1 class="text-lg font-semibold">Sources</h1>
+      <%= link_to new_source_path, class: "btn btn-secondary py-0 pr-3 pl-2" do %>
+        <%= icon "plus", class: "text-ink-3" %>
+        New source
+      <% end %>
+    </div>
+
+    <%# What needs attention comes before the list: a source above an AWS threshold is the reason to open this page. %>
+    <% problems = @sources.flat_map { |source| reputation_problems(@source_stats[source.id]).map { |rate| [ source, rate ] } } %>
+    <% if problems.any? %>
+      <ul role="list" class="callout mt-5 flex flex-col gap-2 border-warning/40 bg-warning-tint" data-attention>
+        <% problems.each do |source, rate| %>
+          <li class="flex items-start gap-2.5">
+            <%= icon "exclamation-triangle", class: class_names("h-lh", reputation_text_class(rate)) %>
+            <p class="min-w-0 text-pretty">
+              <span class="font-medium"><%= source.name %> has a <%= number_to_percentage(rate.percent, precision: rate.kind == :bounce ? 1 : 2) %> <%= rate.kind %> rate.</span>
+              <span class="text-ink-2"><%= reputation_caption(rate) %>.</span>
+              <%= link_to (rate.kind == :bounce ? "See what bounced" : "See the complaints"),
+                    source_events_path(source, event_types: [ rate.kind.to_s ]), class: "link whitespace-nowrap" %>
+            </p>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <div class="mt-5">
+      <div class="-mx-2 grid items-center gap-x-4 border-b border-line px-2 pb-2 text-xs font-medium text-ink-3 max-sm:hidden <%= columns %>" aria-hidden="true">
+        <div>Source</div>
+        <div class="text-right">Sent</div>
+        <div class="text-right">Bounce rate</div>
+        <div class="text-right">Complaint rate</div>
+        <div class="text-right max-md:hidden">Last event</div>
+      </div>
+
+      <ul role="list" class="divide-y divide-line-soft">
+        <% @sources.each do |source| %>
+          <% stats = @source_stats[source.id] %>
+          <li>
+            <%= link_to source_path(source), class: "-mx-2 grid items-center gap-x-4 gap-y-0.5 rounded-md px-2 py-3 hover:bg-well sm:py-2.5 #{columns}", data: { source_row: source.id } do %>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="size-2 shrink-0 rounded-full <%= source.color_class %>"></span>
+                <span class="truncate font-medium"><%= source.name %></span>
+              </div>
+
+              <% if source.setup_status == :complete %>
+                <%# Phones get the same three numbers as one line under the name. %>
+                <p class="truncate pl-4.5 text-sm text-ink-3 sm:hidden">
+                  <% if stats[:sent_30d].positive? %>
+                    <%= compact_number(stats[:sent_30d]) %> sent
+                    <span aria-hidden="true">·</span>
+                    <span class="<%= reputation_text_class(ReputationRate.new(:bounce, stats[:bounce_rate])) %>"><%= number_to_percentage(stats[:bounce_rate], precision: 1) %> bounced</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="<%= reputation_text_class(ReputationRate.new(:complaint, stats[:complaint_rate])) %>"><%= number_to_percentage(stats[:complaint_rate], precision: 2) %> complaints</span>
                   <% else %>
-                    <span class="text-zinc-300 dark:text-zinc-600">&mdash;</span>
+                    Nothing sent in the last 30 days
                   <% end %>
-                </td>
-                <td class="py-2.5 pr-3 text-right tabular-nums hidden sm:table-cell">
+                </p>
+
+                <div class="flex items-center justify-end gap-3 max-sm:hidden">
+                  <%= sparkline(@daily_sent[source.id], class: "h-5 w-16") %>
+                  <span class="w-14 text-right text-ink-2 tabular-nums"><%= compact_number(stats[:sent_30d]) %></span>
+                </div>
+                <div class="max-sm:hidden">
                   <% if stats[:bounce_rate] %>
                     <%= render "sources/reputation_cell", rate: ReputationRate.new(:bounce, stats[:bounce_rate]), precision: 1 %>
                   <% else %>
-                    <span class="text-zinc-300 dark:text-zinc-600">&mdash;</span>
+                    <p class="text-right text-ink-4">–</p>
                   <% end %>
-                </td>
-                <td class="py-2.5 pr-3 text-right tabular-nums hidden sm:table-cell">
+                </div>
+                <div class="max-sm:hidden">
                   <% if stats[:complaint_rate] %>
                     <%= render "sources/reputation_cell", rate: ReputationRate.new(:complaint, stats[:complaint_rate]), precision: 2 %>
                   <% else %>
-                    <span class="text-zinc-300 dark:text-zinc-600">&mdash;</span>
+                    <p class="text-right text-ink-4">–</p>
                   <% end %>
-                </td>
-                <td class="py-2.5 pr-3 text-right text-zinc-500 dark:text-zinc-400 whitespace-nowrap hidden md:table-cell">
-                  <% if stats[:last_event_at] %>
-                    <%= local_time(stats[:last_event_at], format: "%b %-d") %>
-                  <% else %>
-                    <span class="text-zinc-300 dark:text-zinc-600">Never</span>
-                  <% end %>
-                </td>
-                <td class="py-2.5 text-right text-zinc-400 dark:text-zinc-500">&rarr;</td>
-              </tr>
+                </div>
+                <p class="truncate text-right text-ink-3 max-md:hidden">
+                  <%= stats[:last_event_at] ? local_time_ago(stats[:last_event_at]) : "No events stored" %>
+                </p>
+              <% else %>
+                <p class="flex items-center gap-1.5 pl-4.5 text-sm text-ink-3 sm:col-span-3 sm:justify-end sm:pl-0 md:col-span-4">
+                  <%= source.setup_status == :connected ? "Waiting for the first email" : "Not connected to SES yet" %>
+                  <span aria-hidden="true">·</span>
+                  <span class="inline-flex items-center gap-1 font-medium text-ink">Continue setup <%= icon "arrow-right" %></span>
+                </p>
+              <% end %>
             <% end %>
-          </tbody>
-        </table>
-      </div>
+          </li>
+        <% end %>
+      </ul>
     </div>
-    <p class="mt-3 text-xs text-zinc-400 dark:text-zinc-500 hidden sm:block">
-      Rates over the last 30 days. <%= reputation_thresholds_summary %>
+
+    <p class="mt-4 max-w-[75ch] text-sm text-pretty text-ink-3">
+      Sent, bounce and complaint numbers cover the last 30 days. <%= reputation_thresholds_summary %>
     </p>
-  <% else %>
-    <div class="text-center py-16">
-      <p class="text-sm text-zinc-500 dark:text-zinc-400">No sources yet.</p>
-      <div class="mt-3">
-        <%= link_to "Add Source", new_source_path, class: "text-sm text-zinc-900 dark:text-zinc-100 underline" %>
-      </div>
-    </div>
   <% end %>
 </div>

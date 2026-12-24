@@ -45,25 +45,45 @@ module SourcesHelper
       "#{threshold_percentage(bounce[:pause])} or #{threshold_percentage(complaint[:pause])}."
   end
 
+  # Review level reads as a warning, pause level as an error: two steps, so a
+  # source that is merely close to trouble doesn't look like one in it.
   def reputation_text_class(rate, ok: "")
-    rate.ok? ? ok : "text-rose-600 dark:text-rose-400"
+    { ok: ok, review: "text-warning-ink", pause: "text-danger-ink" }.fetch(rate.status)
+  end
+
+  def reputation_fill_class(rate)
+    { ok: "bg-ink-3", review: "bg-warning", pause: "bg-danger" }.fetch(rate.status)
+  end
+
+  # The reputation rates of a source that are at or above an AWS threshold,
+  # worst first: what the sources index calls out above the list.
+  def reputation_problems(stats)
+    rates = []
+    rates << ReputationRate.new(:bounce, stats[:bounce_rate]) if stats[:bounce_rate]
+    rates << ReputationRate.new(:complaint, stats[:complaint_rate]) if stats[:complaint_rate]
+    rates.reject(&:ok?).sort_by { |rate| rate.status == :pause ? 0 : 1 }
+  end
+
+  # One bar per day, scaled to the busiest day. Decoration next to the number
+  # it explains, so it is hidden from assistive technology.
+  def sparkline(values, **options)
+    peak = [ values.max.to_i, 1 ].max
+    height = 20
+    bars = values.each_with_index.map do |value, index|
+      bar = value.zero? ? 1 : [ (value.to_f / peak * height).round(1), 2 ].max
+      tag.rect(x: index * 3, y: (height - bar).round(1), width: 2, height: bar, rx: 0.5)
+    end
+
+    tag.svg(safe_join(bars), viewBox: "0 0 #{values.size * 3 - 1} #{height}", preserveAspectRatio: "none", "aria-hidden": true,
+      class: class_names("fill-ink-4", options[:class]))
   end
 
   def threshold_percentage(percent)
     number_to_percentage(percent, strip_insignificant_zeros: true)
   end
 
-  def bounce_label(bounce_type)
-    case bounce_type
-    when "Permanent"
-      "Hard bounce"
-    when "Transient"
-      "Soft bounce"
-    when "Undetermined"
-      "Undetermined"
-    else
-      bounce_type
-    end
+  def bounce_group_label(bounce_type)
+    { "Permanent" => "Hard bounces", "Transient" => "Soft bounces" }.fetch(bounce_type, bounce_type)
   end
 
   # SES bounceSubType values, worded for someone who hasn't read the SES docs.

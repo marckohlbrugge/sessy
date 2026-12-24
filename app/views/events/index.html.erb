@@ -1,96 +1,118 @@
+<% page_title "Activity", @source.name %>
+
 <%= render layout: "sources/layout", locals: { source: @source, active: :activity } do %>
-  <div class="mb-5 space-y-3">
-    <%= form_with url: source_events_path(@source), method: :get, id: "events-filter-form", class: "space-y-3", data: { controller: "debounced-submit" } do |f| %>
-      <%= hidden_field_tag :sort, "asc" if ascending? %>
-      <div class="flex items-center gap-3">
+  <%
+    active_types = Array(params[:event_types]).compact_blank
+    bounce_types = active_types.include?("bounce") ? Array(params[:bounce_types]).compact_blank : []
+    bounce_subtypes = active_types.include?("bounce") ? Array(params[:bounce_subtypes]).compact_blank : []
+    filtered = params[:query].present? || active_types.any?
+    period = Event.date_range_presets.fetch(Event.normalized_date_range_preset(params), "this period").downcase
+  %>
+
+  <%= form_with url: source_events_path(@source), method: :get, id: "events-filter-form", class: "flex flex-col gap-3", data: { controller: "debounced-submit" } do |f| %>
+    <%= hidden_field_tag :sort, "asc" if ascending? %>
+    <% bounce_types.each { |type| concat hidden_field_tag("bounce_types[]", type, id: nil) } %>
+    <% bounce_subtypes.each { |subtype| concat hidden_field_tag("bounce_subtypes[]", subtype, id: nil) } %>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative min-w-0 grow basis-full sm:max-w-sm sm:basis-64">
+        <%= icon "magnifying-glass", class: "pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3" %>
         <%= search_field_tag :query, params[:query],
-            placeholder: "Search by email or subject...",
-            class: "w-full max-w-sm border border-zinc-950/10 dark:border-white/10 bg-transparent px-2.5 py-1.5 text-sm placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-950/20 dark:focus:ring-white/20",
-            "aria-label": "Search events",
-            data: { turbo_permanent: true, debounced_submit_target: "input", action: "input->debounced-submit#submit search->debounced-submit#submit" } %>
-
-        <div class="flex items-center gap-2 ml-auto">
-          <%= link_to "Export", source_events_path(@source, format: :csv, **request.query_parameters), class: "px-2.5 py-1.5 text-sm border border-zinc-950/10 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 whitespace-nowrap" %>
-
-          <div class="relative">
-            <%= select_tag :date_range,
-                options_for_select(Event.date_range_presets.map { |k, v| [v, k] }, params[:date_range] || "last_30_days"),
-                class: "appearance-none border border-zinc-950/10 dark:border-white/10 bg-transparent pl-2.5 pr-7 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-zinc-950/20 dark:focus:ring-white/20 cursor-pointer",
-                onchange: "this.form.requestSubmit()" %>
-            <div class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-zinc-400 dark:text-zinc-500">
-              <svg class="size-3.5" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
-            </div>
-          </div>
-        </div>
+              placeholder: "Filter by recipient or subject…",
+              autocomplete: "off", spellcheck: false, enterkeyhint: "search",
+              class: "field pr-9 pl-8 [&::-webkit-search-cancel-button]:hidden",
+              "aria-label": "Filter events by recipient or subject",
+              data: { turbo_permanent: true, hotkey: "/", debounced_submit_target: "input", action: "input->debounced-submit#submit search->debounced-submit#submit" } %>
+        <kbd class="kbd pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 pointer-coarse:hidden">/</kbd>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5">
-        <% active_types = Array(params[:event_types]).reject(&:blank?) %>
-        <% EventsHelper::EVENT_TYPE_FILTERS.each do |type, label| %>
-          <% count = @filter_counts.dig(:event_types, type) || 0 if @filter_counts %>
-          <% is_active = active_types.include?(type) %>
-          <label class="cursor-pointer">
-            <input type="checkbox" name="event_types[]" value="<%= type %>"
-              <%= "checked" if is_active %>
-              class="peer sr-only"
-              onchange="this.form.requestSubmit()">
-            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 text-sm border
-              border-zinc-950/10 dark:border-white/10 text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300
-              peer-checked:hidden">
-              <%= label %><% if count %><span class="tabular-nums opacity-60"><%= number_with_delimiter(count) %></span><% end %>
-            </span>
-            <span class="hidden items-center gap-1 px-1.5 py-0.5 text-sm border
-              <%= event_filter_chip_classes(type) %>
-              peer-checked:inline-flex">
-              <%= label %><% if count %><span class="tabular-nums opacity-60"><%= number_with_delimiter(count) %></span><% end %>
-            </span>
-          </label>
-        <% end %>
+      <div class="flex grow items-center justify-end gap-2">
+        <span class="inline-grid grid-cols-[1fr_--spacing(8)] max-sm:grow">
+          <%= select_tag :date_range,
+                options_for_select(Event.date_range_presets.map { |key, label| [ label, key ] }, Event.normalized_date_range_preset(params)),
+                class: "field col-span-full row-start-1 cursor-pointer appearance-none pr-8",
+                "aria-label": "Period",
+                onchange: "this.form.requestSubmit()" %>
+          <svg viewBox="0 0 8 5" width="8" height="5" fill="none" class="pointer-events-none col-start-2 row-start-1 place-self-center stroke-ink-3" aria-hidden="true">
+            <path d="M.5.5 4 4 7.5.5" />
+          </svg>
+        </span>
 
-        <% if active_types.any? %>
-          <%= link_to "Clear", source_events_path(@source, query: params[:query].presence), class: "text-sm text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" %>
+        <%= link_to source_events_path(@source, format: :csv, **request.query_parameters), class: "btn btn-secondary py-0 pr-3 pl-2", title: "Download these events as CSV" do %>
+          <%= icon "arrow-down-tray", class: "text-ink-3" %>
+          Export
+        <% end %>
+      </div>
+    </div>
+
+    <%# One scrolling row on a phone, so six filters don't push the list off the first screen. %>
+    <div class="flex items-center gap-1.5 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap" role="group" aria-label="Event types">
+      <% EventsHelper::EVENT_TYPE_FILTERS.each do |type, label| %>
+        <% count = @filter_counts.dig(:event_types, type) || 0 if @filter_counts %>
+        <% is_active = active_types.include?(type) %>
+        <% next if EventsHelper::RARE_EVENT_TYPES.include?(type) && count&.zero? && !is_active %>
+        <label class="shrink-0">
+          <input type="checkbox" name="event_types[]" value="<%= type %>" <%= "checked" if is_active %> class="peer sr-only" onchange="this.form.requestSubmit()">
+          <span class="chip">
+            <span class="size-2 rounded-full <%= event_dot_class(type) %>"></span>
+            <%= label %><% if count %> <span class="tabular-nums opacity-60"><%= number_with_delimiter(count) %></span><% end %>
+          </span>
+        </label>
+      <% end %>
+
+      <% if active_types.any? %>
+        <%= link_to "Clear", source_events_path(@source, query: params[:query].presence, date_range: params[:date_range].presence), class: "btn btn-ghost h-9 shrink-0 px-2 text-sm sm:h-7" %>
+      <% end %>
+    </div>
+
+    <% if bounce_types.any? || bounce_subtypes.any? %>
+      <p class="flex flex-wrap items-center gap-1.5 text-sm text-ink-3" data-bounce-filters>
+        Only
+        <% (bounce_types.map { |type| [ bounce_group_label(type.titleize).downcase, { bounce_types: bounce_types - [ type ] } ] } +
+            bounce_subtypes.map { |subtype| [ bounce_reason_label(subtype).downcase, { bounce_subtypes: bounce_subtypes - [ subtype ] } ] }).each do |label, without| %>
+          <%= link_to source_events_path(@source, request.query_parameters.except("page").merge(without.stringify_keys)),
+                class: "inline-flex h-7 items-center gap-1 rounded-md bg-well-strong pr-1 pl-2 text-ink hover:bg-line-strong", title: "Remove this filter" do %>
+            <%= label %> <%= icon "x-mark", class: "text-ink-3" %>
+          <% end %>
+        <% end %>
+      </p>
+    <% end %>
+  <% end %>
+
+  <div class="mt-5">
+    <% if @events.any? %>
+      <%= render "events/list", events: @events, pagy: @pagy,
+            sort_url: source_events_path(@source, request.query_parameters.except("page").merge("sort" => (ascending? ? nil : "asc")).compact),
+            ascending: ascending? %>
+    <% elsif filtered %>
+      <div class="py-16 text-center" data-empty="filtered">
+        <p class="font-medium">No events match</p>
+        <p class="mt-1 text-pretty text-ink-3">Nothing in the <%= period %> fits this filter. Try a longer period or fewer filters.</p>
+        <div class="mt-4 flex justify-center gap-2">
+          <%= link_to "Clear filters", source_events_path(@source), class: "btn btn-secondary" %>
+          <% unless params[:date_range] == "all_time" %>
+            <%= link_to "Search all time", source_events_path(@source, request.query_parameters.except("page").merge("date_range" => "all_time")), class: "btn btn-ghost" %>
+          <% end %>
+        </div>
+      </div>
+    <% elsif @source.setup_status != :complete %>
+      <div class="py-16 text-center" data-empty="setup">
+        <p class="font-medium">No events yet</p>
+        <p class="mt-1 text-pretty text-ink-3">Events appear here once this source is connected to SES and an email goes out.</p>
+        <div class="mt-4">
+          <%= link_to "Continue setup", source_setup_path(@source), class: "btn btn-primary" %>
+        </div>
+      </div>
+    <% else %>
+      <div class="py-16 text-center" data-empty="period">
+        <p class="font-medium">No events in the <%= period %></p>
+        <p class="mt-1 text-pretty text-ink-3">Nothing was sent through this source in this period.</p>
+        <% unless params[:date_range] == "all_time" %>
+          <div class="mt-4">
+            <%= link_to "Show all time", source_events_path(@source, date_range: "all_time"), class: "btn btn-secondary" %>
+          </div>
         <% end %>
       </div>
     <% end %>
   </div>
-
-  <% if @events.any? %>
-    <div class="-mx-4 -my-2 overflow-x-auto whitespace-nowrap sm:-mx-6">
-      <div class="inline-block min-w-full px-4 py-2 align-middle sm:px-6">
-        <table class="min-w-full text-sm table-fixed">
-          <colgroup>
-            <col class="w-28">
-            <col class="w-64">
-            <col>
-            <col class="w-40">
-          </colgroup>
-          <thead>
-            <tr class="border-b border-zinc-950/10 dark:border-white/10">
-              <th class="py-2 pr-3 text-left font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400">Event</th>
-              <th class="py-2 pr-3 text-left font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400">Recipient</th>
-              <th class="py-2 pr-3 text-left font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400">Subject</th>
-              <th class="py-2 text-right font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400" aria-sort="<%= ascending? ? "ascending" : "descending" %>">
-                <%= link_to source_events_path(@source, request.query_parameters.except("page").merge("sort" => (ascending? ? nil : "asc")).compact),
-                    class: "inline-flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200",
-                    title: ascending? ? "Showing oldest first" : "Showing newest first" do %>
-                  Time <span aria-hidden="true"><%= ascending? ? "↑" : "↓" %></span>
-                <% end %>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <%= render partial: "event", collection: @events %>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="mt-4">
-      <%== @pagy.series_nav %>
-    </div>
-  <% else %>
-    <div class="text-center py-16">
-      <p class="text-sm text-zinc-500 dark:text-zinc-400">No events yet.</p>
-    </div>
-  <% end %>
 <% end %>

@@ -1,30 +1,31 @@
 <%# locals: (source:, readonly: false) %>
-<%# readonly: an earlier step reopened from a later one — no live line, region shown as text. %>
+<%# readonly: an earlier step reopened from a later one. No live line, region shown as text. %>
 <%= tag.section data: { setup_step: 1, setup_readonly: (true if readonly) } do %>
   <h1 class="text-xl font-semibold text-balance">Connect SES to Sessy</h1>
-  <p class="mt-2 text-zinc-500 dark:text-zinc-400">
+  <p class="mt-2 text-pretty text-ink-2">
     <% if source.aws_region_known? %>
-      Launch Stack opens a ready-made CloudFormation stack in your AWS account (<%= source.aws_region_name %>) — review it and click <strong>Create stack</strong>.
+      Launch Stack opens a ready-made CloudFormation stack in your AWS account (<%= source.aws_region_name %>). Review it and click <strong class="font-medium text-ink">Create stack</strong>.
     <% else %>
-      Launch Stack opens a ready-made CloudFormation stack in the AWS region you used last — check it's the one you send email from, then click <strong>Create stack</strong>.
+      Launch Stack opens a ready-made CloudFormation stack in the AWS region you used last. Check it's the one you send email from, then click <strong class="font-medium text-ink">Create stack</strong>.
     <% end %>
   </p>
 
-  <div class="mt-5 flex flex-wrap items-center gap-3">
-    <%= link_to "Launch Stack", launch_stack_url(source), target: "_blank", rel: "noopener noreferrer",
-          class: "inline-flex items-center px-3 py-1.5 text-sm font-medium border border-zinc-950 dark:border-white bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200" %>
+  <div class="mt-5 flex flex-wrap items-center gap-2">
+    <%= link_to launch_stack_url(source), target: "_blank", rel: "noopener noreferrer", class: "btn btn-primary py-0 pr-2.5 pl-3" do %>
+      Launch Stack <%= icon "arrow-up-right" %>
+    <% end %>
     <%= render "agent_instructions", prompt: agent_instructions(source).connect %>
   </div>
 
   <%= render "status", source: source unless readonly %>
 
-  <p class="mt-4 text-xs text-zinc-400 dark:text-zinc-500">No AWS credentials are shared with Sessy; every event is cryptographically verified.</p>
+  <p class="mt-4 text-sm text-pretty text-ink-3">No AWS credentials are shared with Sessy. Every event is cryptographically verified.</p>
 
   <%= render layout: "setups/more_options", locals: { open: flash[:setup_more_open].present? } do %>
     <section>
       <% if readonly %>
-        <h3 class="font-medium mb-1">Region</h3>
-        <p class="text-zinc-500 dark:text-zinc-400">
+        <h3 class="section-title">Region</h3>
+        <p class="mt-1 text-ink-2">
           <%= source.aws_region_known? ? "#{source.aws_region_name} (#{source.aws_region})" : "Not recorded." %>
         </p>
       <% else %>
@@ -32,29 +33,31 @@
       <% end %>
     </section>
 
-    <section class="text-zinc-500 dark:text-zinc-400 space-y-2">
-      <h3 class="font-medium text-zinc-950 dark:text-white">What the stack creates</h3>
-      <p>
-        In your AWS account: a Configuration Set
-        <code class="bg-zinc-100 dark:bg-white/5 px-1 font-mono"><%= config_set_name(source) %></code>,
-        an SNS topic
-        <code class="bg-zinc-100 dark:bg-white/5 px-1 font-mono"><%= sns_topic_name(source) %></code>,
-        an HTTPS subscription to your webhook, and an event destination for every SES event type. No IAM roles or users.
-      </p>
-      <p>
-        Already sending with a Configuration Set? Enter its name as
-        <code class="bg-zinc-100 dark:bg-white/5 px-1 font-mono">ExistingConfigurationSetName</code>
-        on the review page and the stack attaches to it instead.
-      </p>
-      <p>Stack created but still waiting? Check the stack's Events tab in the CloudFormation console.</p>
+    <section>
+      <h3 class="section-title">What the stack creates</h3>
+      <div class="mt-1 flex flex-col gap-2 text-pretty text-ink-2">
+        <p>
+          In your AWS account: a configuration set
+          <code class="code"><%= config_set_name(source) %></code>,
+          an SNS topic
+          <code class="code"><%= sns_topic_name(source) %></code>,
+          an HTTPS subscription to your webhook, and an event destination for every SES event type. No IAM roles or users.
+        </p>
+        <p>
+          Already sending with a configuration set? Enter its name as
+          <code class="code">ExistingConfigurationSetName</code>
+          on the review page and the stack attaches to it instead.
+        </p>
+        <p>Stack created but still waiting? Check the stack's Events tab in the CloudFormation console.</p>
+      </div>
     </section>
 
     <section>
-      <h3 class="font-medium mb-1">Set up manually</h3>
-      <p class="text-zinc-500 dark:text-zinc-400 mb-3">
-        The same four resources from the AWS CLI. Replace <code class="bg-zinc-100 dark:bg-white/5 px-1 font-mono">&lt;account-id&gt;</code> with the account id in the topic ARN that <code class="bg-zinc-100 dark:bg-white/5 px-1 font-mono">create-topic</code> prints.
+      <h3 class="section-title">Set up manually</h3>
+      <p class="mt-1 text-pretty text-ink-2">
+        The same four resources from the AWS CLI. Replace <code class="code">&lt;account-id&gt;</code> with the account id in the topic ARN that <code class="code">create-topic</code> prints.
       </p>
-      <pre class="text-xs overflow-x-auto"><code class="hljs language-shell">aws sesv2 create-configuration-set \
+      <pre class="codeblock mt-3"><code>aws sesv2 create-configuration-set \
   --configuration-set-name "<%= config_set_name(source) %>" \
   --region <%= ses_region(source) %>
 
@@ -78,11 +81,11 @@ aws sesv2 create-configuration-set-event-destination \
     "SnsDestination":{"TopicArn":"arn:aws:sns:<%= ses_region(source) %>:&lt;account-id&gt;:<%= sns_topic_name(source) %>"}
   }' \
   --region <%= ses_region(source) %></code></pre>
-      <p class="text-zinc-500 dark:text-zinc-400 mt-3">
+      <p class="mt-3 text-pretty text-ink-2">
         Prefer clicking through the console, or new to SES?
-        <%= link_to "Follow the full AWS SES setup guide", "https://github.com/marckohlbrugge/sessy/blob/main/docs/aws-ses-setup.md", target: "_blank", class: "underline" %>.
+        <%= link_to "Follow the full AWS SES setup guide", "https://github.com/marckohlbrugge/sessy/blob/main/docs/aws-ses-setup.md", target: "_blank", rel: "noopener", class: "link" %>.
         Running in production?
-        <%= link_to "Review security and deliverability best practices", "https://github.com/marckohlbrugge/sessy/blob/main/docs/ses-security-best-practices.md", target: "_blank", class: "underline" %>.
+        <%= link_to "Review security and deliverability best practices", "https://github.com/marckohlbrugge/sessy/blob/main/docs/ses-security-best-practices.md", target: "_blank", rel: "noopener", class: "link" %>.
       </p>
     </section>
   <% end %>

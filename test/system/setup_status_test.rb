@@ -4,7 +4,7 @@ class SetupStatusTest < ApplicationSystemTestCase
   TOPIC_ARN = "arn:aws:sns:eu-west-1:000000000000:betalist-ses-events"
 
   test "a confirmed subscription advances from step 1 to step 2 without navigating" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     visit source_setup_path(source)
 
     assert_text "Step 1 of 3"
@@ -25,7 +25,7 @@ class SetupStatusTest < ApplicationSystemTestCase
   end
 
   test "the first event advances from step 2 to step 3 and stops polling" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     source.update!(subscribed_at: 1.hour.ago, sns_topic_arn: TOPIC_ARN, aws_region: "eu-west-1")
     visit source_setup_path(source)
 
@@ -43,7 +43,7 @@ class SetupStatusTest < ApplicationSystemTestCase
   end
 
   test "polling pauses once its budget is spent and Reload resumes checking" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     visit source_setup_path(source)
 
     within "turbo-frame#setup_status" do

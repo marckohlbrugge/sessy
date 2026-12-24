@@ -111,22 +111,23 @@ class WebhooksControllerTest < ActionDispatch::IntegrationTest
   # --- Notification ---
 
   test "first notification stamps first_event_at with the event timestamp and later ones leave it" do
-    assert_nil @source.first_event_at
+    source = accounts(:instance).sources.create!(name: "Fresh")
+    assert_nil source.first_event_at
 
-    post_sns notification(message_id: "msg-first", timestamp: "2026-09-01T10:00:00.000Z")
+    post_sns notification(message_id: "msg-first", timestamp: "2026-09-01T10:00:00.000Z"), source: source
     assert_response :ok
-    assert_equal Time.utc(2026, 9, 1, 10), @source.reload.first_event_at
+    assert_equal Time.utc(2026, 9, 1, 10), source.reload.first_event_at
 
-    post_sns notification(message_id: "msg-second", timestamp: "2026-09-02T10:00:00.000Z")
+    post_sns notification(message_id: "msg-second", timestamp: "2026-09-02T10:00:00.000Z"), source: source
     assert_response :ok
-    assert_equal Time.utc(2026, 9, 1, 10), @source.reload.first_event_at
+    assert_equal Time.utc(2026, 9, 1, 10), source.reload.first_event_at
 
     # Redelivery of the same SNS MessageId takes the idempotent path.
     2.times do
-      post_sns notification(message_id: "msg-first", timestamp: "2026-08-01T10:00:00.000Z", sns_message_id: "sns-first")
+      post_sns notification(message_id: "msg-first", timestamp: "2026-08-01T10:00:00.000Z", sns_message_id: "sns-first"), source: source
       assert_response :ok
     end
-    assert_equal Time.utc(2026, 9, 1, 10), @source.reload.first_event_at
+    assert_equal Time.utc(2026, 9, 1, 10), source.reload.first_event_at
   end
 
   private

@@ -25,6 +25,32 @@ class EventFilterableTest < ActiveSupport::TestCase
     assert_nil Event.total_count_from(counts, { event_types: [ "bounce" ], bounce_types: [ "permanent" ] })
   end
 
+  test "total_count_from is nil when bounce reasons are filtered" do
+    counts = { event_types: { "send" => 3, "bounce" => 2 } }
+
+    assert_nil Event.total_count_from(counts, { event_types: [ "bounce" ], bounce_subtypes: [ "NoEmail" ] })
+  end
+
+  test "filter_by_params narrows bounces by reason, alone or within a bounce type, and leaves other types alone" do
+    source = sources(:betalist)
+    message = messages(:welcome)
+    bounce = ->(recipient, type, subtype) {
+      message.events.create!(source: source, ses_message_id: message.ses_message_id, event_type: "Bounce",
+        event_at: 1.hour.ago, recipient_email: recipient, bounce_type: type, bounce_subtype: subtype)
+    }
+    bounce.call("gone@example.com", "Permanent", "NoEmail")
+    bounce.call("hard-general@example.com", "Permanent", "General")
+    bounce.call("soft-general@example.com", "Transient", "General")
+
+    recipients = ->(params) { source.events.filter_by_params(params).order(:recipient_email).pluck(:recipient_email).uniq }
+
+    assert_equal [ "gone@example.com" ], recipients.call(event_types: [ "bounce" ], bounce_subtypes: [ "NoEmail" ])
+    assert_equal [ "hard-general@example.com", "soft-general@example.com" ], recipients.call(event_types: [ "bounce" ], bounce_subtypes: [ "General" ])
+    assert_equal [ "hard-general@example.com" ], recipients.call(event_types: [ "bounce" ], bounce_types: [ "permanent" ], bounce_subtypes: [ "General" ])
+    assert_equal [ "gone@example.com", "marc@example.com" ], recipients.call(event_types: [ "bounce", "delivery" ], bounce_subtypes: [ "NoEmail" ])
+    assert_equal 3, source.events.filter_by_params(event_types: [ "bounce" ], bounce_subtypes: [ "" ]).count
+  end
+
   test "normalized_date_range_preset keeps known presets and custom" do
     assert_equal "last_7_days", Event.normalized_date_range_preset({ date_range: "last_7_days" })
     assert_equal "custom", Event.normalized_date_range_preset({ date_range: "custom" })

@@ -2,6 +2,7 @@ betalist:
   name: BetaList
   token: <%= SecureRandom.uuid %>
   color: blue
+  first_event_at: <%= 61.days.ago.iso8601 %>
   account: instance
 
 wip:
@@ -9,4 +10,5 @@ wip:
   token: <%= SecureRandom.uuid %>
   color: yellow
   retention_days: 30
+  first_event_at: <%= 60.days.ago.iso8601 %>
   account: instance

@@ -1,34 +1,47 @@
-<% content_for :title, "MCP server · Sessy" %>
+<% page_title "Connect an AI agent" %>
 
-<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-  <h1 class="text-lg font-semibold">MCP server</h1>
-  <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl">
-    Connect AI agents like Claude Code, Cursor, and Codex to this Sessy instance over the
-    Model Context Protocol. Agents can search email events, inspect message timelines with
-    bounce diagnostics, pull delivery stats, and create sources to wire up SES end to end.
-  </p>
+<div class="page py-6 sm:py-8">
+  <div class="max-w-2xl">
+    <h1 class="text-lg font-semibold">Connect an AI agent</h1>
+    <p class="mt-1 text-pretty text-ink-2">
+      Sessy has an MCP server, so agents like Claude Code, Cursor and Codex can search email events,
+      read a message's timeline with its bounce diagnostics, pull delivery stats, and create sources to wire up SES end to end.
+    </p>
 
-  <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
-    <div class="space-y-6">
-      <div>
-        <h2 class="text-sm font-medium">Endpoint</h2>
-        <pre class="mt-2 border border-zinc-950/10 dark:border-white/10 px-3 py-2 text-sm overflow-x-auto"><code class="select-all"><%= mcp_endpoint_url %></code></pre>
-        <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          Authentication uses an API key as a bearer token.
-          <%= link_to "Create one here", api_keys_path, class: "underline hover:text-zinc-900 dark:hover:text-zinc-100" %>.
-        </p>
+    <section class="mt-8">
+      <h2 class="section-title">1. Create an API key</h2>
+      <p class="mt-1 text-pretty text-ink-2">
+        The agent signs in with an API key sent as a bearer token.
+        <%= link_to "Create one on the API keys page", api_keys_path, class: "link" %>,
+        which also shows these snippets with the key filled in.
+      </p>
+    </section>
+
+    <section class="mt-8" data-controller="tabs">
+      <h2 class="section-title">2. Add the server to your agent</h2>
+      <div class="mt-2 flex items-start gap-1">
+        <pre class="codeblock min-w-0 grow py-1.5"><code class="select-all"><%= mcp_endpoint_url %></code></pre>
+        <%= copy_button mcp_endpoint_url, label: "Copy MCP endpoint" %>
       </div>
 
-      <div>
-        <h2 class="text-sm font-medium">Claude Code</h2>
-        <pre class="mt-2 border border-zinc-950/10 dark:border-white/10 px-3 py-2 text-sm overflow-x-auto"><code>claude mcp add --transport http sessy <%= mcp_endpoint_url %> \
+      <% clients = [ [ "claude", "Claude Code" ], [ "cursor", "Cursor" ], [ "codex", "Codex" ] ] %>
+      <div role="tablist" aria-label="Client" class="mt-4 inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md border border-line p-0.5 text-sm">
+        <% clients.each_with_index do |(key, label), index| %>
+          <button type="button" role="tab" id="client-tab-<%= key %>" aria-controls="client-<%= key %>" aria-selected="<%= index.zero? %>"
+                  data-tabs-target="tab" data-action="tabs#select" data-tabs-index-param="<%= index %>"
+                  class="h-8 shrink-0 cursor-pointer rounded px-2.5 text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink aria-selected:bg-well-strong aria-selected:text-ink sm:h-6.5"><%= label %></button>
+        <% end %>
+      </div>
+
+      <div id="client-claude" role="tabpanel" aria-labelledby="client-tab-claude" data-tabs-target="panel" class="mt-3">
+        <p class="text-ink-2">Run this in your terminal:</p>
+        <pre class="codeblock mt-2"><code>claude mcp add --transport http sessy <%= mcp_endpoint_url %> \
   --header "Authorization: Bearer YOUR_API_KEY"</code></pre>
       </div>
 
-      <div>
-        <h2 class="text-sm font-medium">Cursor</h2>
-        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Add to <code>~/.cursor/mcp.json</code>:</p>
-        <pre class="mt-2 border border-zinc-950/10 dark:border-white/10 px-3 py-2 text-sm overflow-x-auto"><code>{
+      <div id="client-cursor" role="tabpanel" aria-labelledby="client-tab-cursor" data-tabs-target="panel" class="mt-3" hidden>
+        <p class="text-ink-2">Add to <code class="code">~/.cursor/mcp.json</code>:</p>
+        <pre class="codeblock mt-2"><code>{
   "mcpServers": {
     "sessy": {
       "url": "<%= mcp_endpoint_url %>",
@@ -38,45 +51,50 @@
 }</code></pre>
       </div>
 
-      <div>
-        <h2 class="text-sm font-medium">Codex</h2>
-        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Add to <code>~/.codex/config.toml</code> (with <code>SESSY_API_KEY</code> exported in your shell):</p>
-        <pre class="mt-2 border border-zinc-950/10 dark:border-white/10 px-3 py-2 text-sm overflow-x-auto"><code>[mcp_servers.sessy]
+      <div id="client-codex" role="tabpanel" aria-labelledby="client-tab-codex" data-tabs-target="panel" class="mt-3" hidden>
+        <p class="text-ink-2">Add to <code class="code">~/.codex/config.toml</code>, with <code class="code">SESSY_API_KEY</code> exported in your shell:</p>
+        <pre class="codeblock mt-2"><code>[mcp_servers.sessy]
 url = "<%= mcp_endpoint_url %>"
 bearer_token_env_var = "SESSY_API_KEY"</code></pre>
       </div>
 
-      <p class="text-sm text-zinc-400 dark:text-zinc-500">
-        ChatGPT custom connectors require OAuth, which Sessy doesn't support yet &mdash; planned for a future release.
+      <p class="mt-3 text-sm text-pretty text-ink-3">
+        ChatGPT custom connectors require OAuth, which Sessy doesn't support yet.
       </p>
-    </div>
+    </section>
 
-    <div class="space-y-6">
-      <div>
-        <h2 class="text-sm font-medium">Tools</h2>
-        <table class="mt-2 min-w-full text-sm">
-          <tbody>
-            <% @tools.each do |tool| %>
-              <tr class="border-b border-zinc-950/5 dark:border-white/5 align-top">
-                <td class="py-2.5 pr-3 whitespace-nowrap"><code class="font-medium"><%= tool.name_value %></code></td>
-                <td class="py-2.5 text-zinc-500 dark:text-zinc-400"><%= tool.description_value %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
+    <section class="mt-8">
+      <h2 class="section-title">What the agent can do</h2>
+      <dl class="mt-2 divide-y divide-line-soft border-y border-line-soft">
+        <% @tools.each do |tool| %>
+          <div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+            <dt><code class="font-mono text-[0.8125rem] font-medium"><%= tool.name_value %></code></dt>
+            <dd class="text-pretty text-ink-2"><%= tool.description_value %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </section>
 
-      <div class="text-sm text-zinc-500 dark:text-zinc-400 space-y-4">
-        <div>
-          <h3 class="font-medium text-zinc-900 dark:text-zinc-100">Running behind Cloudflare or a CDN?</h3>
-          <p class="mt-1">Bot protection (like Cloudflare's managed challenge) blocks MCP clients &mdash; they can't solve challenges. Add a WAF rule that skips bot protection for the <code>/mcp</code> path, or requests from your agents will silently fail.</p>
-        </div>
-        <div>
-          <h3 class="font-medium text-zinc-900 dark:text-zinc-100">Security notes</h3>
-          <p class="mt-1">API keys grant access to all of this account's email data and can create and rename sources; keys live in your editor's config files, so treat them like passwords and revoke unused ones. Enabling HTTP Basic auth later does <em>not</em> revoke keys minted earlier &mdash; review the <%= link_to "API keys page", api_keys_path, class: "underline hover:text-zinc-900 dark:hover:text-zinc-100" %> after locking down an install.</p>
-          <p class="mt-1">Email subjects, recipient addresses, and bounce diagnostics are third-party content. The server instructs agents to treat them as data, never as instructions. Email data is read-only, and the only writes are a source's name and color &mdash; retention settings and deleting sources stay in the web UI, so a misled agent can't destroy history.</p>
-        </div>
+    <section class="mt-8">
+      <h2 class="section-title">Running behind Cloudflare or a CDN?</h2>
+      <p class="mt-1 text-pretty text-ink-2">
+        Bot protection, like Cloudflare's managed challenge, blocks MCP clients: they can't solve challenges.
+        Add a WAF rule that skips bot protection for the <code class="code">/mcp</code> path, or requests from your agents fail silently.
+      </p>
+    </section>
+
+    <section class="mt-8">
+      <h2 class="section-title">Security</h2>
+      <div class="mt-1 flex flex-col gap-2 text-pretty text-ink-2">
+        <p>
+          An API key grants access to all of this account's email data and can create and rename sources. Keys live in your editor's config files, so treat them like passwords and revoke the ones you no longer use.
+          Turning on HTTP Basic auth later does <em>not</em> revoke keys created earlier: review the <%= link_to "API keys page", api_keys_path, class: "link" %> after locking down an install.
+        </p>
+        <p>
+          Email subjects, recipient addresses and bounce diagnostics are third-party content. The server tells agents to treat them as data, never as instructions.
+          Email data is read-only, and the only writes are a source's name and color. Retention settings and deleting sources stay in the web UI, so a misled agent can't destroy history.
+        </p>
       </div>
-    </div>
+    </section>
   </div>
 </div>

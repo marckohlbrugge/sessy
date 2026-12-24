@@ -1,36 +1,27 @@
 class SourcesController < ApplicationController
+  OVERVIEW_DATE_RANGES = %w[last_7_days last_30_days last_90_days].freeze
+
   before_action :set_source, only: %i[show edit update destroy]
 
   def index
     @sources = Current.account.sources.alphabetically
-    @source_stats = Source.overview_stats(@sources)
+
+    if @sources.empty?
+      @source = Current.account.sources.new(color: Current.account.sources.next_available_color)
+    else
+      @source_stats = Source.overview_stats(@sources)
+      @daily_sent = Source.daily_sent(@sources)
+    end
   end
 
+  # A source that has never received an event has nothing to show yet: its
+  # home is the setup guide until the first one arrives.
   def show
-    overview_range = 29.days.ago.beginning_of_day..Time.zone.today.end_of_day
-    stats = EmailStats.new(@source.events, overview_range)
+    return redirect_to source_setup_path(@source) unless @source.first_event_at?
 
-    @sent_count = stats.sent_count
-    @delivered_count = stats.delivered_count
-    @bounce_count = stats.bounce_count
-    @complaint_count = stats.complaint_count
-    @open_count = stats.open_count
-    @click_count = stats.click_count
-    @unique_open_count = stats.unique_open_count
-    @unique_click_count = stats.unique_click_count
-
-    @bounce_rate = stats.bounce_rate
-    @complaint_rate = stats.complaint_rate
-    @open_rate = stats.open_rate
-    @click_rate = stats.click_rate
-    @bounce_reputation = stats.bounce_reputation
-    @complaint_reputation = stats.complaint_reputation
-
-    @chart_data = stats.daily_series
-    @sent_today_count = @chart_data[:series].find { |s| s[:key] == :sent }[:values].last || 0
-    @bounce_breakdown = stats.bounce_breakdown
-    @bounce_reasons = stats.bounce_reasons
-    @repeat_bouncers = stats.repeat_bouncers
+    @date_range = OVERVIEW_DATE_RANGES.include?(params[:date_range]) ? params[:date_range] : "last_30_days"
+    from, to = Event.date_range_from_params(date_range: @date_range)
+    @stats = EmailStats.new(@source.events, from..to)
   end
 
   def new
@@ -41,7 +32,7 @@ class SourcesController < ApplicationController
     @source = Current.account.sources.new(source_params)
 
     if @source.save
-      redirect_to @source, notice: "Source created successfully."
+      redirect_to source_setup_path(@source)
     else
       render :new, status: :unprocessable_entity
     end
@@ -52,7 +43,7 @@ class SourcesController < ApplicationController
 
   def update
     if @source.update(source_params)
-      redirect_to @source, notice: "Source updated."
+      redirect_to edit_source_path(@source), notice: "Changes saved."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -60,7 +51,7 @@ class SourcesController < ApplicationController
 
   def destroy
     @source.destroy
-    redirect_to sources_path, notice: "Source deleted."
+    redirect_to sources_path, notice: "#{@source.name} deleted."
   end
 
   private

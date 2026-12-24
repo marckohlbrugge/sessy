@@ -1,8 +1,7 @@
-<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-  <%= render "sources/breadcrumb", source: source %>
-  <%= render "sources/tabs", source: source, active: active %>
+<%# locals: (source:, active:) %>
+<%# Every page of one source: its tabs go into the header, the page below starts with content. %>
+<% content_for :tabs, render("sources/tabs", source: source, active: active) %>
 
-  <div class="mt-5">
-    <%= yield %>
-  </div>
+<div class="page py-5 sm:py-6">
+  <%= yield %>
 </div>

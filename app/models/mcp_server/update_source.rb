@@ -1,7 +1,7 @@
 class McpServer::UpdateSource < McpServer::BaseTool
   tool_name "update_source"
   title "Update source"
-  description "Rename a source or change its badge color. Omitted fields are left unchanged. Retention and deletion are deliberately not available here — use the web UI."
+  description "Rename a source or change its badge color. Omitted fields are left unchanged. Retention and deletion are deliberately not available here: use the web UI."
   # Same arguments always converge on the same row state, so retries are safe.
   annotations(read_only_hint: false, idempotent_hint: true, destructive_hint: false, open_world_hint: false)
   input_schema(

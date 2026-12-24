@@ -1,0 +1,20 @@
+<%#
+  Confirms the action that just happened ("Changes saved"). Temporary, so a
+  cached page never shows it again on Back; the message is plain text in the
+  page, the toast controller only removes it after a few seconds.
+%>
+<% message = notice.presence || alert.presence %>
+<% if message %>
+  <div class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]" data-turbo-temporary>
+    <div role="status"
+         data-controller="toast" data-toast-lifetime-value="<%= alert.present? ? 6000 : 4000 %>"
+         data-action="mouseenter->toast#pause mouseleave->toast#resume focusin->toast#pause focusout->toast#resume"
+         class="pointer-events-auto flex max-w-md items-center gap-2 rounded-lg bg-ink py-2 pr-2 pl-3.5 font-medium text-canvas shadow-lg transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 dark:shadow-none">
+      <%= icon(alert.present? ? "exclamation-triangle" : "check-circle", class: "opacity-70") %>
+      <p class="min-w-0 text-pretty"><%= message %></p>
+      <button type="button" class="btn btn-icon text-canvas/70 hover:text-canvas" aria-label="Dismiss" data-action="toast#dismiss">
+        <%= icon "x-mark" %>
+      </button>
+    </div>
+  </div>
+<% end %>

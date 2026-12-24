@@ -33,12 +33,12 @@ class EventsControllerTest < ActionDispatch::IntegrationTest
 
     get source_events_path(@source, query: "searchme")
     assert_response :success
-    assert_select "tbody tr", 50
+    assert_select "[data-event-row]", 50
 
     next_url = css_select("a[aria-label='Next']").first["href"]
     get next_url
     assert_response :success
-    assert_select "tbody tr", 10
+    assert_select "[data-event-row]", 10
   end
 
   test "index paginates past the first page using the derived count" do
@@ -50,12 +50,12 @@ class EventsControllerTest < ActionDispatch::IntegrationTest
 
     get source_events_path(@source)
     assert_response :success
-    assert_select "tbody tr", 50
+    assert_select "[data-event-row]", 50
 
     next_url = css_select("a[aria-label='Next']").first["href"]
     get next_url
     assert_response :success
-    assert_select "tbody tr", 13 # 60 created + 3 fixture events in the window
+    assert_select "[data-event-row]", 13 # 60 created + 3 fixture events in the window
   end
 
   test "index with bounce subtype filter renders matching events" do
@@ -68,6 +68,39 @@ class EventsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "bounced@example.com", response.body
     assert_no_match "marc@example.com", response.body
+  end
+
+  test "index narrows bounces to one reason, shows it as a removable filter and explains each row" do
+    message = messages(:welcome)
+    message.events.create!(source: @source, ses_message_id: message.ses_message_id, event_type: "Bounce",
+      bounce_type: "Permanent", bounce_subtype: "NoEmail", event_at: 1.hour.ago, recipient_email: "gone@example.com")
+    message.events.create!(source: @source, ses_message_id: message.ses_message_id, event_type: "Bounce",
+      bounce_type: "Permanent", bounce_subtype: "Suppressed", event_at: 1.hour.ago, recipient_email: "suppressed@example.com")
+
+    get source_events_path(@source, event_types: [ "bounce" ], bounce_subtypes: [ "NoEmail" ])
+
+    assert_response :success
+    assert_select "[data-event-row]", 1
+    assert_select "[data-event-row=bounce]", text: /Hard bounce.*gone@example\.com/m
+    assert_select "[data-event-row] [data-event-detail]", text: "Address doesn't exist"
+    assert_select "[data-bounce-filters] a[href=?]", source_events_path(@source, event_types: [ "bounce" ]), text: /address doesn't exist/
+    assert_select "#events-filter-form input[type=hidden][name='bounce_subtypes[]'][value=NoEmail]"
+  end
+
+  test "each row links to its email" do
+    get source_events_path(@source)
+
+    assert_select "a[data-event-row][href=?]", source_message_path(@source, messages(:welcome)), minimum: 1
+  end
+
+  test "a filter that matches nothing says so, apart from a source with no events at all" do
+    get source_events_path(@source, query: "nobody-by-this-name")
+    assert_select "[data-empty=filtered]", text: /No events match/
+    assert_select "[data-empty=filtered] a[href=?]", source_events_path(@source), text: "Clear filters"
+
+    quiet = accounts(:instance).sources.create!(name: "Quiet")
+    get source_events_path(quiet)
+    assert_select "[data-empty=setup] a[href=?]", source_setup_path(quiet), text: "Continue setup"
   end
 
   test "index caches filter chip counts while rows stay live" do
@@ -135,20 +168,20 @@ class EventsControllerTest < ActionDispatch::IntegrationTest
     get source_events_path(@source)
 
     assert_response :success
-    times = css_select("tbody time").map { |time| Time.iso8601(time["datetime"]) }
+    times = css_select("[data-event-row] time").map { |time| Time.iso8601(time["datetime"]) }
     assert_operator times.size, :>, 1
     assert_equal times.sort.reverse, times
-    assert_select "th[aria-sort=descending] a[href*='sort=asc']"
+    assert_select "a[data-sort=desc][href*='sort=asc']"
   end
 
   test "index lists oldest first with sort=asc and keeps it across filters" do
     get source_events_path(@source, sort: "asc")
 
     assert_response :success
-    times = css_select("tbody time").map { |time| Time.iso8601(time["datetime"]) }
+    times = css_select("[data-event-row] time").map { |time| Time.iso8601(time["datetime"]) }
     assert_operator times.size, :>, 1
     assert_equal times.sort, times
-    assert_select "th[aria-sort=ascending] a:not([href*='sort='])"
+    assert_select "a[data-sort=asc]:not([href*='sort='])"
     assert_select "#events-filter-form input[type=hidden][name=sort][value=asc]"
   end
 end

@@ -1,6 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 import "chart.js"
 
+// Emails per day as stacked columns: what was delivered in a quiet neutral,
+// what bounced in the danger color on top, so a bad day stands out from the
+// volume around it. Colors come from the page's CSS variables and follow the
+// color scheme.
 export default class extends Controller {
   static values = {
     labels: Array,
@@ -10,87 +14,108 @@ export default class extends Controller {
   }
 
   connect() {
-    const Chart = window.Chart
-    if (!Chart) return
+    if (!window.Chart) return
 
-    const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-    const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)"
-    const tickColor = isDark ? "#71717a" : "#a1a1aa"
+    this.scheme = window.matchMedia("(prefers-color-scheme: dark)")
+    this.render = this.render.bind(this)
+    this.scheme.addEventListener("change", this.render)
+    this.render()
+  }
 
-    const ctx = this.element.getContext("2d")
-    this.chart = new Chart(ctx, {
-      type: "line",
+  disconnect() {
+    this.scheme?.removeEventListener("change", this.render)
+    this.chart?.destroy()
+    this.chart = null
+  }
+
+  render() {
+    this.chart?.destroy()
+
+    const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    const [ canvas, ink, muted, line, delivered, bounced ] =
+      [ "--canvas", "--ink", "--ink-3", "--line-soft", "--ink-4", "--danger" ].map(token)
+    const font = { family: getComputedStyle(document.body).fontFamily, size: 11 }
+
+    this.chart = new window.Chart(this.element.getContext("2d"), {
+      type: "bar",
       data: {
         labels: this.labelsValue,
         datasets: [
-          this.buildDataset("Sent", this.sentValue, "#34d399"),
-          this.buildDataset("Delivered", this.deliveredValue, "#38bdf8"),
-          this.buildDataset("Bounced", this.bouncedValue, "#fb7185")
+          this.dataset("Delivered", this.deliveredValue, delivered, (index) => this.bouncedValue[index] > 0 ? 0 : 3),
+          { ...this.dataset("Bounced", this.bouncedValue, bounced, () => 3), borderColor: canvas, borderWidth: { bottom: 1 } }
         ]
       },
       options: {
         maintainAspectRatio: false,
         responsive: true,
-        interaction: {
-          mode: "index",
-          intersect: false
-        },
+        animation: false,
+        interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: isDark ? "#27272a" : "#18181b",
-            titleColor: isDark ? "#d4d4d8" : "#fafafa",
-            bodyColor: isDark ? "#a1a1aa" : "#d4d4d8",
-            borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.1)",
-            borderWidth: 1,
-            cornerRadius: 0,
-            padding: 8,
+            backgroundColor: ink,
+            titleColor: canvas,
+            bodyColor: canvas,
+            footerColor: canvas,
+            titleFont: { ...font, size: 12, weight: 500 },
+            bodyFont: { ...font, size: 12 },
+            footerFont: { ...font, size: 12, weight: 400 },
+            cornerRadius: 8,
+            padding: 10,
+            boxWidth: 8,
+            boxHeight: 8,
+            boxPadding: 6,
+            caretSize: 0,
             callbacks: {
-              label: (context) => `${context.dataset.label}: ${this.formatNumber(context.parsed.y)}`
+              beforeBody: (items) => `Sent: ${this.format(this.sentValue[items[0].dataIndex])}`,
+              label: (context) => `${context.dataset.label}: ${this.format(context.parsed.y)}`,
+              labelColor: (context) => ({ backgroundColor: context.dataset.backgroundColor, borderColor: "transparent", borderRadius: 2 }),
+              footer: (items) => this.bounceRate(items[0].dataIndex)
             }
           }
         },
         scales: {
           x: {
-            grid: { color: gridColor },
-            border: { display: false },
-            ticks: { color: tickColor, maxRotation: 0, font: { size: 11 } }
+            stacked: true,
+            grid: { display: false },
+            border: { color: line },
+            ticks: { color: muted, font, maxRotation: 0, autoSkipPadding: 24 }
           },
           y: {
+            stacked: true,
             beginAtZero: true,
-            grid: { color: gridColor },
+            grid: { color: line },
             border: { display: false },
-            ticks: {
-              color: tickColor,
-              font: { size: 11 },
-              callback: (value) => this.formatNumber(value)
-            }
+            ticks: { color: muted, font, maxTicksLimit: 4, precision: 0, callback: (value) => this.format(value, true) }
           }
         }
       }
     })
   }
 
-  disconnect() {
-    if (this.chart) {
-      this.chart.destroy()
-      this.chart = null
-    }
-  }
-
-  buildDataset(label, data, color) {
+  dataset(label, data, color, radius) {
     return {
       label,
       data,
-      borderColor: color,
-      backgroundColor: "transparent",
-      borderWidth: 1.5,
-      pointRadius: 0,
-      tension: 0
+      backgroundColor: color,
+      hoverBackgroundColor: color,
+      maxBarThickness: 24,
+      categoryPercentage: 0.8,
+      barPercentage: 0.9,
+      borderSkipped: false,
+      borderRadius: (context) => ({ topLeft: radius(context.dataIndex), topRight: radius(context.dataIndex) })
     }
   }
 
-  formatNumber(value) {
-    return new Intl.NumberFormat().format(value || 0)
+  bounceRate(index) {
+    const sent = this.sentValue[index]
+    if (!sent) return ""
+
+    return `Bounce rate: ${(this.bouncedValue[index] / sent * 100).toFixed(1)}%`
+  }
+
+  format(value, compact = false) {
+    const options = compact && value >= 10000 ? { notation: "compact" } : {}
+    return new Intl.NumberFormat(undefined, options).format(value || 0)
   }
 }
