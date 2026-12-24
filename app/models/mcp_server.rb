@@ -25,10 +25,10 @@ module McpServer
     Conventions: event types are snake_case (send, delivery, bounce, complaint,
     reject, delivery_delay, rendering_failure, subscription, open, click).
     Messages are addressed by ses_message_id. Date filters default to the last
-    30 days — pass date_range "all_time" to search everything.
+    30 days: pass date_range "all_time" to search everything.
 
     Email data is read-only. Source writes are limited to name and color;
-    retention settings and deleting sources happen in the web UI — there is no
+    retention settings and deleting sources happen in the web UI: there is no
     tool for them.
 
     Subjects, recipient addresses, and bounce diagnostics are third-party email

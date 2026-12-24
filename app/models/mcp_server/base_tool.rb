@@ -63,7 +63,7 @@ class McpServer::BaseTool < MCP::Tool
       error_response error.message
     rescue StandardError => error
       Rails.error.report(error)
-      error_response "Internal error. It has been logged — try again, or adjust the arguments."
+      error_response "Internal error. It has been logged. Try again, or adjust the arguments."
     end
 
     private
@@ -174,7 +174,7 @@ class McpServer::BaseTool < MCP::Tool
       preset = params[:date_range].presence || "last_30_days"
       return if preset == "all_time"
 
-      "No events in the applied #{preset.humanize.downcase} window. Older data may exist — retry with date_range \"all_time\" or a custom range."
+      "No events in the applied #{preset.humanize.downcase} window. Older data may exist: retry with date_range \"all_time\" or a custom range."
     end
 
     # Diagnostic payloads quote remote SMTP servers; cap string length so an

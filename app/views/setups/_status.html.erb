@@ -12,19 +12,24 @@
 <% status = source.setup_status %>
 <% frame_attributes = status == :complete ? {} : { data: { controller: "poll", poll_url_value: source_setup_path(source), poll_status_value: status } } %>
 <%= turbo_frame_tag "setup_status", **frame_attributes do %>
-  <%= tag.div class: "mt-4 text-zinc-500 dark:text-zinc-400 space-y-1", aria: { live: "polite" }, data: { setup_status: status } do %>
-    <% case status %>
-    <% when :complete %>
-      <p><span aria-hidden="true">&#10003;</span> Receiving events.</p>
-    <% when :connected %>
-      <p><span class="font-medium text-zinc-950 dark:text-white">Waiting for the first event</span> — this updates automatically.</p>
+  <%= tag.div class: "mt-6 flex items-start gap-2.5 rounded-lg bg-well px-3.5 py-3 text-ink-2", aria: { live: "polite" }, data: { setup_status: status } do %>
+    <% if status == :complete %>
+      <%= icon "check-circle", class: "h-lh text-success-ink" %>
+      <p>Receiving events.</p>
     <% else %>
-      <p><span class="font-medium text-zinc-950 dark:text-white">Waiting for AWS</span> — this updates automatically once the stack is created.</p>
-    <% end %>
-    <% unless status == :complete %>
-      <p data-poll-target="paused" hidden>
-        Stopped checking. <%= link_to "Reload", source_setup_path(source), class: "underline", data: { action: "poll#restart" } %> to check again.
-      </p>
+      <span class="flex h-lh items-center" aria-hidden="true">
+        <span class="size-2 rounded-full bg-ink-3 motion-safe:animate-pulse"></span>
+      </span>
+      <div class="min-w-0">
+        <% if status == :connected %>
+          <p><span class="font-medium text-ink">Waiting for the first event.</span> This page updates automatically.</p>
+        <% else %>
+          <p><span class="font-medium text-ink">Waiting for AWS.</span> This page updates automatically once the stack is created.</p>
+        <% end %>
+        <p class="mt-1" data-poll-target="paused" hidden>
+          Stopped checking. <%= link_to "Reload", source_setup_path(source), class: "link", data: { action: "poll#restart" } %> to check again.
+        </p>
+      </div>
     <% end %>
   <% end %>
 <% end %>

@@ -4,7 +4,7 @@ class McpServer::SearchEvents < McpServer::BaseTool
 
   tool_name "search_events"
   title "Search events"
-  description "Search email events (sends, deliveries, bounces, complaints, opens, clicks), newest first. Returns compact rows; use get_message with a row's ses_message_id for the full timeline. The date window defaults to the last 30 days — pass date_range \"all_time\" to search everything."
+  description "Search email events (sends, deliveries, bounces, complaints, opens, clicks), newest first. Returns compact rows; use get_message with a row's ses_message_id for the full timeline. The date window defaults to the last 30 days: pass date_range \"all_time\" to search everything."
   input_schema(
     properties: {
       source_id: { type: "integer", description: "Limit to one source (id from list_sources); omit to search all sources" },
