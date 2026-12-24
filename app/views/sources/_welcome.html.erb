@@ -1,0 +1,37 @@
+<%# locals: (source:) %>
+<%#
+  First run: there is nothing to look at yet, so the page is the first step
+  itself. Naming a source here goes straight to connecting SES.
+%>
+<div class="mx-auto max-w-md py-6 sm:py-12">
+  <h1 class="text-xl font-semibold text-balance">See what happens to every email you send</h1>
+  <p class="mt-2 text-pretty text-ink-2">
+    Sessy shows the deliveries, bounces, complaints, opens and clicks of email you send through AWS SES.
+    Start with a source: one app or mail stream you want to watch.
+  </p>
+
+  <%= form_with model: source, class: "mt-6" do |f| %>
+    <%= render "sources/errors", source: source %>
+    <%= f.label :name, "Name your first source", class: "field-label" %>
+    <div class="mt-1.5 flex gap-2 max-sm:flex-col">
+      <%= f.text_field :name, class: "field", placeholder: "My app", required: true, autocomplete: "off",
+            autofocus: true, "aria-describedby": "source-name-hint" %>
+      <%= f.hidden_field :color %>
+      <%= f.submit "Continue", class: "btn btn-primary" %>
+    </div>
+    <p id="source-name-hint" class="field-hint mt-1.5">Usually the name of the app that sends the email.</p>
+  <% end %>
+
+  <ol role="list" class="mt-10 flex flex-col gap-3 border-t border-line-soft pt-6 text-ink-2">
+    <% [
+      [ "Name a source", "It gets its own SES configuration set and webhook." ],
+      [ "Connect SES", "One CloudFormation stack in your AWS account. No AWS credentials are shared with Sessy." ],
+      [ "Send a test email", "It shows up here within seconds, and so does everything after it." ]
+    ].each_with_index do |(title, detail), index| %>
+      <li class="flex gap-3">
+        <span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-well-strong text-xs font-medium text-ink-2 tabular-nums"><%= index + 1 %></span>
+        <p class="text-pretty"><span class="font-medium text-ink"><%= title %>.</span> <%= detail %></p>
+      </li>
+    <% end %>
+  </ol>
+</div>

@@ -1,0 +1,11 @@
+<%# locals: (source:) %>
+<% if source.errors.any? %>
+  <div class="callout mb-4 flex items-start gap-2.5 border-danger/40 bg-danger-tint" role="alert">
+    <%= icon "exclamation-triangle", class: "h-lh text-danger-ink" %>
+    <ul role="list" class="min-w-0">
+      <% source.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

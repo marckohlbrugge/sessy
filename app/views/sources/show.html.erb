@@ -1,184 +1,181 @@
+<% page_title @source.name %>
+
 <%= render layout: "sources/layout", locals: { source: @source, active: :overview } do %>
-  <%# Keyed on the recorded first event, not live messages: retention deletes a
-      quiet source's messages, which must not bring the setup prompt back. %>
-  <% unless @source.first_event_at? %>
-    <div class="mb-6 py-3 px-4 border border-zinc-950/10 dark:border-white/10 text-sm">
-      <% if @source.setup_status == :connected %>
-        <p class="font-medium">SNS connected</p>
-        <p class="text-zinc-500 dark:text-zinc-400 mt-1">
-          Send an email through <code class="bg-zinc-100 dark:bg-white/5 px-1 font-mono"><%= config_set_name(@source) %></code> to see it here.
-          <%= link_to "View setup", source_setup_path(@source), class: "underline" %>
-        </p>
-      <% else %>
-        <p class="font-medium">Finish setup to start receiving events</p>
-        <p class="text-zinc-500 dark:text-zinc-400 mt-1">
-          Connect AWS SES to this source with one click.
-          <%= link_to "Finish setup", source_setup_path(@source), class: "underline" %>
-        </p>
+  <%
+    stats = @stats
+    period = Event.date_range_presets.fetch(@date_range).downcase
+    series = stats.daily_series
+    bounce = stats.bounce_reputation
+    complaint = stats.complaint_reputation
+    problems = [ bounce, complaint ].reject(&:ok?)
+    tracks_engagement = stats.open_count.positive? || stats.click_count.positive?
+    bounce_scope = { event_types: [ "bounce" ], date_range: @date_range }
+  %>
+
+  <div class="flex items-center justify-between gap-3">
+    <h1 class="sr-only"><%= @source.name %> overview</h1>
+    <p class="text-ink-3 max-sm:hidden"><%= stats.range.begin.strftime("%b %-d") %> to <%= stats.range.end.strftime("%b %-d") %></p>
+
+    <nav class="flex rounded-md border border-line p-0.5 text-sm max-sm:w-full max-sm:*:flex-1 max-sm:*:justify-center" aria-label="Period">
+      <% SourcesController::OVERVIEW_DATE_RANGES.each do |preset| %>
+        <%= link_to Event.date_range_presets.fetch(preset).delete_prefix("Last "), source_path(@source, date_range: (preset unless preset == "last_30_days")),
+              aria: { current: ("true" if preset == @date_range) },
+              class: "flex h-8 items-center rounded px-2.5 text-ink-3 hover:text-ink aria-[current=true]:bg-well-strong aria-[current=true]:text-ink sm:h-6.5" %>
       <% end %>
-    </div>
-  <% end %>
+    </nav>
+  </div>
 
-  <div class="space-y-8">
-    <section>
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-medium">Last 30 days</h2>
-      </div>
-      <div class="mt-3 border border-zinc-950/10 dark:border-white/10 p-4">
-        <%= render "sources/overview_chart", chart_data: @chart_data, chart_max: @chart_max %>
-      </div>
-
-      <p class="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-        <%= number_with_delimiter(@sent_count) %> sent
-        <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
-        <%= number_with_delimiter(@delivered_count) %> delivered
-        <% if @bounce_count.positive? %>
-          <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
-          <span class="<%= reputation_text_class(@bounce_reputation) %>"><%= number_to_percentage(@bounce_rate, precision: 1) %> bounced</span>
-        <% end %>
-        <% if @complaint_count.positive? %>
-          <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
-          <span class="<%= reputation_text_class(@complaint_reputation) %>"><%= pluralize(@complaint_count, "complaint") %></span>
-        <% end %>
-        <% if @unique_open_count.positive? %>
-          <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
-          <%= number_to_percentage(@open_rate, precision: 1) %> opened
-        <% end %>
-        <% if @unique_click_count.positive? %>
-          <span class="text-zinc-300 dark:text-zinc-600">&middot;</span>
-          <%= number_to_percentage(@click_rate, precision: 1) %> clicked
-        <% end %>
+  <% if stats.counts.empty? %>
+    <div class="mt-16 text-center">
+      <p class="font-medium">No email in the <%= period %></p>
+      <p class="mt-1 text-pretty text-ink-3">
+        Nothing was sent through <code class="code"><%= @source.config_set_name %></code> in this period.
       </p>
-    </section>
-
-    <section>
-      <div class="grid grid-cols-2 lg:grid-cols-3">
-        <div class="border-b border-r border-zinc-950/5 dark:border-white/5 py-3 pr-4">
-          <div class="text-sm text-zinc-500 dark:text-zinc-400">Sent</div>
-          <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@sent_count) %></div>
-          <div class="text-sm text-zinc-400 dark:text-zinc-500 tabular-nums">today: <%= number_with_delimiter(@sent_today_count) %></div>
-        </div>
-
-        <div class="border-b border-zinc-950/5 dark:border-white/5 py-3 pl-4 lg:border-r lg:pr-4">
-          <div class="text-sm text-zinc-500 dark:text-zinc-400">Delivered</div>
-          <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@delivered_count) %></div>
-        </div>
-
-        <div class="border-b border-r border-zinc-950/5 dark:border-white/5 py-3 pr-4 lg:border-r-0 lg:pl-4">
-          <div class="text-sm text-zinc-500 dark:text-zinc-400">Bounces</div>
-          <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@bounce_count) %></div>
-          <div class="text-sm tabular-nums <%= reputation_text_class(@bounce_reputation, ok: "text-zinc-400 dark:text-zinc-500") %>"><%= number_to_percentage(@bounce_rate, precision: 1) %></div>
-          <div class="mt-2 max-w-48">
-            <%= render "sources/reputation_meter", rate: @bounce_reputation %>
+      <div class="mt-4 flex justify-center gap-2">
+        <%= link_to "All activity", source_events_path(@source, date_range: "all_time"), class: "btn btn-secondary" %>
+        <%= link_to "Check the connection", source_setup_path(@source), class: "btn btn-ghost" %>
+      </div>
+    </div>
+  <% else %>
+    <% if problems.any? %>
+      <div class="callout mt-4 flex flex-col gap-2 border-warning/40 bg-warning-tint" data-attention>
+        <% problems.each do |rate| %>
+          <div class="flex items-start gap-2.5">
+            <%= icon "exclamation-triangle", class: class_names("h-lh", reputation_text_class(rate)) %>
+            <p class="min-w-0 text-pretty">
+              <span class="font-medium"><%= rate.kind.to_s.humanize %> rate is <%= number_to_percentage(rate.percent, precision: rate.kind == :bounce ? 1 : 2) %>.</span>
+              <span class="text-ink-2"><%= reputation_caption(rate) %>.</span>
+              <%= link_to (rate.kind == :bounce ? "See what bounced" : "See the complaints"),
+                    source_events_path(@source, event_types: [ rate.kind.to_s ], date_range: @date_range), class: "link whitespace-nowrap" %>
+            </p>
           </div>
-          <div class="mt-1.5 text-xs text-zinc-400 dark:text-zinc-500"><%= reputation_caption(@bounce_reputation) %></div>
+        <% end %>
+      </div>
+    <% end %>
+
+    <dl class="mt-5 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 <%= tracks_engagement ? "lg:grid-cols-6" : "lg:grid-cols-4" %>" data-stats>
+      <div class="border-t border-line pt-3" data-stat="sent">
+        <dt class="truncate text-sm text-ink-3">Sent</dt>
+        <dd class="mt-1 text-2xl font-semibold tracking-tight"><%= number_with_delimiter(stats.sent_count) %></dd>
+        <dd class="mt-0.5 truncate text-sm text-ink-3"><%= number_with_delimiter(series[:series].first[:values].last) %> today</dd>
+      </div>
+
+      <div class="border-t border-line pt-3" data-stat="delivered">
+        <dt class="truncate text-sm text-ink-3">Delivered</dt>
+        <dd class="mt-1 text-2xl font-semibold tracking-tight"><%= number_with_delimiter(stats.delivered_count) %></dd>
+        <dd class="mt-0.5 truncate text-sm text-ink-3"><%= number_to_percentage(stats.sent_count.zero? ? 0 : stats.delivered_count.to_f / stats.sent_count * 100, precision: 1) %> of sent</dd>
+      </div>
+
+      <% [ [ bounce, stats.bounce_count, "bounced", 1 ], [ complaint, stats.complaint_count, "complaint", 2 ] ].each do |rate, count, noun, precision| %>
+        <div class="border-t border-line pt-3" data-stat="<%= rate.kind %>">
+          <dt class="truncate text-sm text-ink-3"><%= rate.kind == :bounce ? "Bounce rate" : "Complaint rate" %></dt>
+          <dd class="mt-1 text-2xl font-semibold tracking-tight <%= reputation_text_class(rate) %>"><%= number_to_percentage(rate.percent, precision: precision) %></dd>
+          <dd class="mt-0.5 truncate text-sm text-ink-3"><%= noun == "bounced" ? "#{number_with_delimiter(count)} bounced" : pluralize(number_with_delimiter(count), noun) %></dd>
+          <dd class="mt-2.5 max-w-40"><%= render "sources/reputation_meter", rate: rate %></dd>
+          <% if rate.ok? %>
+            <dd class="mt-1.5 text-xs text-pretty text-ink-3"><%= reputation_caption(rate) %></dd>
+          <% end %>
+        </div>
+      <% end %>
+
+      <% if tracks_engagement %>
+        <div class="border-t border-line pt-3" data-stat="opened">
+          <dt class="truncate text-sm text-ink-3">Opened</dt>
+          <dd class="mt-1 text-2xl font-semibold tracking-tight"><%= number_to_percentage(stats.open_rate, precision: 1) %></dd>
+          <dd class="mt-0.5 truncate text-sm text-ink-3"><%= number_with_delimiter(stats.unique_open_count) %> unique, <%= number_with_delimiter(stats.open_count) %> total</dd>
         </div>
 
-        <div class="border-b border-zinc-950/5 dark:border-white/5 py-3 pl-4 lg:pl-0 lg:pr-4 lg:border-b-0 lg:border-r">
-          <div class="text-sm text-zinc-500 dark:text-zinc-400">Complaints</div>
-          <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@complaint_count) %></div>
-          <div class="text-sm tabular-nums <%= reputation_text_class(@complaint_reputation, ok: "text-zinc-400 dark:text-zinc-500") %>"><%= number_to_percentage(@complaint_rate, precision: 2) %></div>
-          <div class="mt-2 max-w-48">
-            <%= render "sources/reputation_meter", rate: @complaint_reputation %>
-          </div>
-          <div class="mt-1.5 text-xs text-zinc-400 dark:text-zinc-500"><%= reputation_caption(@complaint_reputation) %></div>
+        <div class="border-t border-line pt-3" data-stat="clicked">
+          <dt class="truncate text-sm text-ink-3">Clicked</dt>
+          <dd class="mt-1 text-2xl font-semibold tracking-tight"><%= number_to_percentage(stats.click_rate, precision: 1) %></dd>
+          <dd class="mt-0.5 truncate text-sm text-ink-3"><%= number_with_delimiter(stats.unique_click_count) %> unique, <%= number_with_delimiter(stats.click_count) %> total</dd>
         </div>
+      <% end %>
+    </dl>
 
-        <div class="border-b border-r border-zinc-950/5 dark:border-white/5 py-3 pr-4 lg:pl-4 lg:border-b-0 lg:pr-4">
-          <div class="text-sm text-zinc-500 dark:text-zinc-400">Opens</div>
-          <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@unique_open_count) %></div>
-          <div class="text-sm text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_to_percentage(@open_rate, precision: 1) %> rate</div>
-        </div>
-
-        <div class="py-3 pl-4">
-          <div class="text-sm text-zinc-500 dark:text-zinc-400">Clicks</div>
-          <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@unique_click_count) %></div>
-          <div class="text-sm text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_to_percentage(@click_rate, precision: 2) %> rate</div>
-        </div>
+    <section class="mt-10">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="section-title">Email per day</h2>
+        <ul role="list" class="flex items-center gap-4 text-sm text-ink-3">
+          <li class="flex items-center gap-1.5"><span class="size-2 rounded-xs bg-ink-4"></span> Delivered</li>
+          <li class="flex items-center gap-1.5"><span class="size-2 rounded-xs bg-danger"></span> Bounced</li>
+        </ul>
+      </div>
+      <div class="mt-4">
+        <%= render "sources/overview_chart", series: series %>
       </div>
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-2">
-      <div class="space-y-8">
-        <div>
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium">Bounces</h3>
-            <span class="text-sm text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_to_percentage(@bounce_rate, precision: 1) %></span>
-          </div>
-
-          <% if @bounce_count.positive? %>
-            <div class="mt-3 space-y-4">
-              <% @bounce_breakdown.sort_by { |_, count| -count }.each do |bounce_type, count| %>
-                <% percentage = (count.to_f / @bounce_count) * 100 %>
-                <div>
-                  <div class="flex items-center justify-between text-sm">
-                    <span class="text-zinc-600 dark:text-zinc-300"><%= bounce_label(bounce_type) %></span>
-                    <span class="text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_with_delimiter(count) %></span>
-                  </div>
-                  <div class="mt-2 h-px bg-zinc-100 dark:bg-white/5">
-                    <div class="h-px bg-rose-400 dark:bg-rose-500" style="width: <%= percentage.round(1) %>%"></div>
-                  </div>
-                  <ul class="mt-2 space-y-1">
-                    <% bounce_reasons_for(@bounce_reasons, bounce_type).each do |subtype, reason_count| %>
-                      <li class="flex items-center justify-between pl-3 text-sm">
-                        <span class="text-zinc-500 dark:text-zinc-400"><%= bounce_reason_label(subtype) %></span>
-                        <span class="text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_with_delimiter(reason_count) %></span>
-                      </li>
-                    <% end %>
-                  </ul>
-                </div>
-              <% end %>
-            </div>
-          <% else %>
-            <p class="mt-3 text-sm text-zinc-400 dark:text-zinc-500">No bounces in the last 30 days.</p>
+    <div class="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <section data-bounce-reasons>
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 class="section-title">Why email bounced</h2>
+          <% if stats.bounce_count.positive? %>
+            <%= link_to "All #{number_with_delimiter(stats.bounce_count)} bounces", source_events_path(@source, bounce_scope), class: "link text-sm" %>
           <% end %>
         </div>
 
-        <% if @repeat_bouncers.any? %>
-          <div>
-            <h3 class="text-sm font-medium">Repeat bouncers</h3>
-            <p class="mt-1 text-sm text-zinc-400 dark:text-zinc-500">
-              Bounced more than once in the last 30 days. Worth pausing sends to these addresses.
-            </p>
-            <ul class="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
-              <% @repeat_bouncers.each do |email, count| %>
-                <li class="flex items-center justify-between py-1.5 text-sm">
-                  <%= link_to source_events_path(@source, query: email, event_types: [ "bounce" ]), class: "flex min-w-0 items-center gap-2 hover:underline" do %>
-                    <span class="size-4 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-700 inline-block"><img src="<%= gravatar_url(email) %>" alt="" class="size-4 rounded-full"></span>
-                    <span class="truncate"><%= email %></span>
-                  <% end %>
-                  <span class="ml-4 shrink-0 text-zinc-400 dark:text-zinc-500 tabular-nums"><%= pluralize(count, "bounce") %></span>
-                </li>
+        <% if stats.bounce_count.positive? %>
+          <% reasons = stats.bounce_reasons %>
+          <% largest = reasons.values.max %>
+          <% stats.bounce_breakdown.sort_by { |_, count| -count }.each do |bounce_type, count| %>
+            <% type_scope = bounce_type == "Unknown" ? bounce_scope : bounce_scope.merge(bounce_types: [ bounce_type.downcase ]) %>
+            <% type_reasons = bounce_reasons_for(reasons, bounce_type) %>
+            <div class="mt-5" data-bounce-type="<%= bounce_type %>">
+              <% unless type_reasons.one? && bounce_reason_label(type_reasons.first.first) == bounce_group_label(bounce_type) %>
+                <h3 class="flex items-baseline justify-between gap-3 text-sm text-ink-3">
+                  <span><%= bounce_group_label(bounce_type) %></span>
+                  <span class="tabular-nums"><%= number_with_delimiter(count) %></span>
+                </h3>
               <% end %>
-            </ul>
-          </div>
-        <% end %>
-      </div>
-
-      <div>
-        <h3 class="text-sm font-medium">Open & click tracking</h3>
-        <% if @open_count.positive? || @click_count.positive? %>
-          <div class="mt-3 grid grid-cols-2 gap-4">
-            <div class="bg-zinc-50 dark:bg-white/5 p-3">
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">Opens</div>
-              <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@open_count) %></div>
-              <div class="text-sm text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_with_delimiter(@unique_open_count) %> unique</div>
+              <ul role="list" class="mt-1">
+                <% type_reasons.each do |subtype, reason_count| %>
+                  <li>
+                    <%= link_to source_events_path(@source, subtype ? type_scope.merge(bounce_subtypes: [ subtype ]) : type_scope),
+                          class: "-mx-2 grid grid-cols-[minmax(0,1fr)_4rem_2.5rem] items-center gap-3 rounded-md px-2 py-2 hover:bg-well sm:grid-cols-[minmax(0,1fr)_6rem_3.5rem] sm:py-1.5" do %>
+                      <span class="text-pretty sm:truncate"><%= bounce_reason_label(subtype) %></span>
+                      <span class="h-1 rounded-full bg-well-strong" aria-hidden="true">
+                        <span class="block h-1 w-(--share) rounded-full bg-ink-3" style="--share: <%= (reason_count.to_f / largest * 100).round(1) %>%"></span>
+                      </span>
+                      <span class="text-right text-ink-2 tabular-nums"><%= number_with_delimiter(reason_count) %></span>
+                    <% end %>
+                  </li>
+                <% end %>
+              </ul>
             </div>
-            <div class="bg-zinc-50 dark:bg-white/5 p-3">
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">Clicks</div>
-              <div class="text-xl font-semibold tabular-nums mt-0.5"><%= number_with_delimiter(@click_count) %></div>
-              <div class="text-sm text-zinc-400 dark:text-zinc-500 tabular-nums"><%= number_with_delimiter(@unique_click_count) %> unique</div>
-            </div>
-          </div>
-          <p class="mt-3 text-sm text-zinc-400 dark:text-zinc-500">
-            Requires open/click tracking enabled in SES.
-          </p>
+          <% end %>
         <% else %>
-          <p class="mt-3 text-sm text-zinc-400 dark:text-zinc-500">
-            No open or click events in the last 30 days. Enable tracking in SES to see these metrics.
-          </p>
+          <p class="mt-3 text-ink-3">Nothing bounced in the <%= period %>.</p>
         <% end %>
-      </div>
-    </section>
-  </div>
+      </section>
+
+      <% repeat_bouncers = stats.repeat_bouncers %>
+      <% if repeat_bouncers.any? %>
+        <section data-repeat-bouncers>
+          <h2 class="section-title">Repeat bouncers</h2>
+          <p class="mt-1 text-sm text-pretty text-ink-3">
+            Bounced more than once in the <%= period %>. Worth removing from your list: each new bounce counts against your rate.
+          </p>
+          <ul role="list" class="mt-3">
+            <% repeat_bouncers.each do |email, count| %>
+              <li>
+                <%= link_to source_events_path(@source, query: email, event_types: [ "bounce" ]),
+                      class: "-mx-2 flex items-center justify-between gap-4 rounded-md px-2 py-2 hover:bg-well sm:py-1.5" do %>
+                  <span class="truncate"><%= email %></span>
+                  <span class="shrink-0 text-ink-2 tabular-nums"><%= pluralize(count, "bounce") %></span>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
+    </div>
+
+    <p class="mt-10 max-w-[75ch] text-sm text-pretty text-ink-3">
+      <%= reputation_thresholds_summary %> AWS measures both across your whole account, so one source is an early signal.
+      <% unless tracks_engagement %>
+        No opens or clicks in the <%= period %>: they appear here once open and click tracking is on for this configuration set in SES.
+      <% end %>
+    </p>
+  <% end %>
 <% end %>

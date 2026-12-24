@@ -19,9 +19,8 @@ class Source < ApplicationRecord
   # list_sources tool.
   def self.overview_stats(sources)
     source_ids = sources.map(&:id)
-    last_30_days = 30.days.ago.beginning_of_day..Time.current.end_of_day
 
-    counts = Event.where(source_id: source_ids, event_at: last_30_days, event_type: %i[send bounce complaint])
+    counts = Event.where(source_id: source_ids, event_at: overview_window, event_type: %i[send bounce complaint])
       .group(:source_id, :event_type)
       .count
 
@@ -40,6 +39,26 @@ class Source < ApplicationRecord
         last_event_at: last_event_at[id]
       }
     end
+  end
+
+  # Sends per day over the overview_stats window, oldest first, keyed by
+  # source id: the shape of each source's volume for the index sparkline.
+  def self.daily_sent(sources)
+    source_ids = sources.map(&:id)
+    days = (overview_window.begin.to_date..overview_window.end.to_date).to_a
+
+    counts = Event.where(source_id: source_ids, event_at: overview_window, event_type: :send)
+      .group(:source_id, Arel.sql("DATE(events.event_at)"))
+      .count
+      .transform_keys { |id, day| [ id, day.to_date ] }
+
+    source_ids.index_with { |id| days.map { |day| counts[[ id, day ]] || 0 } }
+  end
+
+  # The "last 30 days" every screen and the MCP tools agree on.
+  def self.overview_window
+    from, to = Event.date_range_from_params(date_range: "last_30_days")
+    from..to
   end
 
   # Suggested AWS resource names for the setup guide, derived from the source

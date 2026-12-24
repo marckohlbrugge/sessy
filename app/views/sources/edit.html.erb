@@ -1,39 +1,97 @@
+<% page_title "Settings", @source.name_in_database %>
+
 <%= render layout: "sources/layout", locals: { source: @source, active: :settings } do %>
-  <div class="max-w-md">
-    <%= form_with model: @source do |f| %>
-      <% if @source.errors.any? %>
-        <div class="mb-4 py-2 px-3 border border-red-300 dark:border-red-500/30 text-sm text-red-600 dark:text-red-400">
-          <ul role="list" class="list-disc list-inside">
-            <% @source.errors.full_messages.each do |message| %>
-              <li><%= message %></li>
-            <% end %>
-          </ul>
+  <% account_default = @source.account&.retention_days %>
+  <h1 class="sr-only"><%= @source.name_in_database %> settings</h1>
+
+  <div class="flex max-w-2xl flex-col divide-y divide-line-soft">
+    <%= form_with model: @source, class: "flex flex-col gap-8 pb-8" do |f| %>
+      <section class="flex flex-col gap-5">
+        <h2 class="section-title">General</h2>
+        <%= render "sources/errors", source: @source %>
+
+        <div>
+          <%= f.label :name, "Name", class: "field-label" %>
+          <%= f.text_field :name, class: "field mt-1.5 max-w-sm", required: true, autocomplete: "off" %>
         </div>
-      <% end %>
 
-      <div class="mb-4">
-        <%= f.label :name, "Source name", class: "block text-sm font-medium mb-1" %>
-        <%= f.text_field :name, class: "w-full border border-zinc-950/10 dark:border-white/10 bg-transparent px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-zinc-950/20 dark:focus:ring-white/20" %>
-      </div>
-
-      <div class="mb-4">
         <%= render "color_picker", f: f %>
-      </div>
+      </section>
 
-      <div class="mb-4">
-        <%= f.label :retention_days, "Delete events after", class: "block text-sm font-medium mb-1" %>
-        <div class="flex items-center gap-2">
-          <%= f.number_field :retention_days, min: 1, placeholder: "Days", class: "w-20 border border-zinc-950/10 dark:border-white/10 bg-transparent px-2.5 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-zinc-950/20 dark:focus:ring-white/20" %>
-          <span class="text-sm text-zinc-500 dark:text-zinc-400">days</span>
+      <section>
+        <h2 class="section-title">Data retention</h2>
+        <p class="mt-1 text-pretty text-ink-2">Emails older than this, and their events, are deleted once a day.</p>
+
+        <div class="mt-3 flex items-center gap-2">
+          <%= f.label :retention_days, "Delete after", class: "field-label" %>
+          <%= f.number_field :retention_days, min: 1, inputmode: "numeric", placeholder: account_default,
+                class: "field w-20 tabular-nums", "aria-describedby": "retention-hint" %>
+          <span class="text-ink-2">days</span>
         </div>
-        <p class="text-sm text-zinc-400 dark:text-zinc-500 mt-1">Leave empty to keep forever</p>
-      </div>
+        <p id="retention-hint" class="field-hint mt-1.5">
+          <%= account_default ? "Leave empty to use the account default of #{pluralize(account_default, "day")}." : "Leave empty to keep everything." %>
+        </p>
+      </section>
 
-      <%= f.submit "Save", class: "px-2.5 py-1.5 text-sm border border-zinc-950/10 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 cursor-pointer" %>
+      <div>
+        <%= f.submit "Save changes", class: "btn btn-primary" %>
+      </div>
     <% end %>
 
-    <div class="mt-6 pt-4 border-t border-zinc-950/10 dark:border-white/10">
-      <%= button_to "Delete Source", @source, method: :delete, class: "text-sm text-red-600 dark:text-red-400 hover:underline cursor-pointer", data: { turbo_confirm: "Delete this source and all its data?" } %>
-    </div>
+    <section class="py-8" data-connection>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="section-title">Connection</h2>
+        <%= link_to (@source.setup_status == :complete ? "Setup guide" : "Continue setup"), source_setup_path(@source), class: "link text-sm" %>
+      </div>
+      <p class="mt-1 text-pretty text-ink-2">
+        <% case @source.setup_status %>
+        <% when :complete %>
+          Receiving events from SES.
+        <% when :connected %>
+          Connected to SES, waiting for the first email.
+        <% else %>
+          Not connected to SES yet.
+        <% end %>
+      </p>
+
+      <dl class="mt-3 divide-y divide-line-soft border-y border-line-soft">
+        <div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <dt class="text-ink-3">Configuration set</dt>
+          <dd class="flex items-start gap-1">
+            <span class="min-w-0 font-mono text-[0.8125rem]/5 break-all sm:leading-5"><%= @source.config_set_name %></span>
+            <%= copy_button @source.config_set_name, label: "Copy configuration set name", class: "-my-2 sm:-my-1.5" %>
+          </dd>
+        </div>
+        <div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <dt class="text-ink-3">Webhook URL</dt>
+          <dd class="flex items-start gap-1">
+            <span class="min-w-0 font-mono text-[0.8125rem]/5 break-all"><%= webhook_url(source_token: @source.token) %></span>
+            <%= copy_button webhook_url(source_token: @source.token), label: "Copy webhook URL", class: "-my-2 sm:-my-1.5" %>
+          </dd>
+        </div>
+        <% if @source.aws_region_known? %>
+          <div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <dt class="text-ink-3">Region</dt>
+            <dd><%= @source.aws_region_name %> <span class="text-ink-3">(<%= @source.aws_region %>)</span></dd>
+          </div>
+        <% end %>
+        <% if @source.first_event_at? %>
+          <div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <dt class="text-ink-3">First event</dt>
+            <dd><%= local_time(@source.first_event_at, format: "%b %-d, %Y") %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <p class="field-hint mt-2 text-pretty">Keep the webhook URL private: it is what ties an SNS topic to this source.</p>
+    </section>
+
+    <section class="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-8">
+      <div class="min-w-0">
+        <h2 class="section-title">Delete this source</h2>
+        <p class="mt-1 text-pretty text-ink-2">Removes the source and every email and event stored for it. Your AWS resources are left as they are.</p>
+      </div>
+      <%= button_to "Delete source", @source, method: :delete, class: "btn btn-danger",
+            form: { data: { turbo_confirm: "Delete #{@source.name_in_database} and all its stored email data? This cannot be undone." } } %>
+    </section>
   </div>
 <% end %>

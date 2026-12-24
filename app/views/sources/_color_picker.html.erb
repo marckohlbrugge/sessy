@@ -1,10 +1,12 @@
+<%# locals: (f:) %>
 <fieldset>
-  <legend class="block text-sm font-medium mb-1.5">Color</legend>
-  <div class="flex gap-1.5">
+  <legend class="field-label">Color</legend>
+  <div class="mt-2 flex flex-wrap gap-2">
     <% Source::Colors::ALL.each do |color| %>
-      <label class="cursor-pointer">
-        <%= f.radio_button :color, color, class: "peer sr-only" %>
-        <span class="block size-6 rounded-full <%= Source::Colors::CLASSES[color] %> peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-zinc-400 dark:peer-checked:ring-offset-zinc-950"></span>
+      <label class="relative flex size-7 cursor-pointer items-center justify-center">
+        <%= f.radio_button :color, color, class: "peer sr-only", "aria-label": color.humanize %>
+        <span class="size-5 rounded-full <%= Source::Colors::CLASSES[color] %> peer-checked:ring-2 peer-checked:ring-ink peer-checked:ring-offset-2 peer-checked:ring-offset-canvas peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink"></span>
+        <span class="absolute top-1/2 left-1/2 size-11 -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
       </label>
     <% end %>
   </div>
