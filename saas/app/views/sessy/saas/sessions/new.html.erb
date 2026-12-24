@@ -1,12 +1,11 @@
 <% content_for :title, "Get started" %>
 
 <h1 class="text-lg font-semibold">Get started</h1>
-<p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Sign in or create an account. Enter your email and we'll send you a code.</p>
+<p class="mt-1 text-pretty text-ink-2">Sign in or create an account. Enter your email and we'll send you a code.</p>
 
-<%= form_with url: session_path, method: :post, class: "mt-6 space-y-3" do |form| %>
+<%= form_with url: session_path, method: :post, class: "mt-6 flex flex-col gap-3" do |form| %>
   <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "email",
-        placeholder: "you@example.com",
-        class: "w-full rounded-md border border-zinc-950/10 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-zinc-900" %>
-  <%= form.submit "Email me a code",
-        class: "w-full rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200" %>
+        placeholder: "you@example.com", "aria-label": "Email address",
+        class: "field h-10 sm:h-10" %>
+  <%= form.submit "Email me a code", class: "btn btn-primary h-10 w-full sm:h-10" %>
 <% end %>

@@ -7,7 +7,10 @@ class Sessy::Saas::TenancyTest < ActionDispatch::IntegrationTest
 
     sign_in user_a
 
+    # A source that has not received an event yet opens on its setup guide.
     get source_path(source_a)
+    assert_redirected_to source_setup_path(source_a)
+    follow_redirect!
     assert_response :success
 
     # Another account's source is invisible (404, not 403 — no existence leak).
