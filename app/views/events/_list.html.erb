@@ -1,0 +1,36 @@
+<%# locals: (events:, pagy:, show_source: false, sort_url: nil, ascending: false) %>
+<%# The event log, shared by a source's Activity and the search across sources. %>
+<%
+  columns = if show_source
+    "md:grid-cols-[8.5rem_minmax(0,14rem)_minmax(0,1fr)_8rem_10.5rem]"
+  else
+    "md:grid-cols-[8.5rem_minmax(0,16rem)_minmax(0,1fr)_10.5rem]"
+  end
+%>
+<div data-event-list data-controller="remember-list">
+  <div class="-mx-2 grid items-center gap-x-4 border-b border-line px-2 pb-2 text-xs font-medium text-ink-3 max-md:hidden <%= columns %>">
+    <div>Event</div>
+    <div>Recipient</div>
+    <div>Subject</div>
+    <% if show_source %><div>Source</div><% end %>
+    <div class="text-right">
+      <% if sort_url %>
+        <%= link_to sort_url, class: "inline-flex items-center gap-1 rounded-sm hover:text-ink",
+              "aria-label": (ascending ? "Time, oldest first. Show newest first" : "Time, newest first. Show oldest first"),
+              data: { sort: (ascending ? "asc" : "desc") } do %>
+          Time <%= icon(ascending ? "arrow-up" : "arrow-down") %>
+        <% end %>
+      <% else %>
+        Time
+      <% end %>
+    </div>
+  </div>
+
+  <ul role="list" class="divide-y divide-line-soft">
+    <%= render partial: "events/event", collection: events, locals: { columns: columns, show_source: show_source } %>
+  </ul>
+
+  <div class="mt-5">
+    <%== pagy.series_nav %>
+  </div>
+</div>

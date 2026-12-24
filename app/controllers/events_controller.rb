@@ -81,7 +81,7 @@ class EventsController < ApplicationController
   end
 
   def filter_params
-    params.permit(:query, :date_range, :from_date, :to_date, event_types: [], bounce_types: [])
+    params.permit(:query, :date_range, :from_date, :to_date, event_types: [], bounce_types: [], bounce_subtypes: [])
   end
 
   # An enumerator body is sent as it is produced.

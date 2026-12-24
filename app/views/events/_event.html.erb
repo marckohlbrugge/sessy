@@ -1,24 +1,30 @@
-<tr class="border-b border-zinc-950/5 dark:border-white/5 hover:bg-zinc-50 dark:hover:bg-white/[0.02]">
-  <td class="py-2 pr-3">
-    <span class="inline-flex items-center px-1.5 py-0.5 text-sm font-medium <%= event_badge_classes(event) %>">
-      <%= event_label(event) %>
+<%# locals: (event:, columns:, show_source: false) %>
+<%#
+  One event, and a link to the email it belongs to. A single row of columns
+  from md up; on a phone the same cells stack: what happened and when, to
+  whom, about what.
+%>
+<% detail = event_detail(event) %>
+<li>
+  <%= link_to source_message_path(event.source_id, event.message),
+        class: "-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 rounded-md px-2 py-2.5 hover:bg-well md:py-2 #{columns}",
+        data: { event_row: event.event_type } do %>
+    <span class="flex min-w-0"><%= render "events/status", event: event %></span>
+    <span class="truncate max-md:col-span-2"><%= event.recipient_email %></span>
+    <span class="flex min-w-0 items-baseline gap-2 text-ink-2 max-md:col-span-2 max-md:text-sm">
+      <span class="truncate"><%= event.message.subject.presence || "(no subject)" %></span>
+      <% if detail %>
+        <span class="max-w-1/2 shrink-0 truncate text-ink-3" data-event-detail><%= detail %></span>
+      <% end %>
     </span>
-  </td>
-  <td class="py-2 pr-3">
-    <div class="flex items-center gap-2">
-      <span class="size-4 rounded-full bg-zinc-200 dark:bg-zinc-700 inline-block"><img src="<%= gravatar_url(event.recipient_email) %>" alt="" class="size-4 rounded-full"></span>
-      <span><%= event.recipient_email %></span>
-    </div>
-  </td>
-  <td class="py-2 pr-3">
-    <% if event.message %>
-      <% subject = event.message.subject.presence || "[no subject]" %>
-      <%= link_to truncate(subject, length: 60), source_message_path(event.message.source, event.message), class: "hover:underline" %>
-    <% else %>
-      <span class="text-zinc-400 dark:text-zinc-500">[no subject]</span>
+    <% if show_source %>
+      <span class="flex min-w-0 items-center gap-2 text-ink-2 max-md:col-span-2 max-md:text-sm">
+        <span class="size-2 shrink-0 rounded-full <%= event.source.color_class %>"></span>
+        <span class="truncate"><%= event.source.name %></span>
+      </span>
     <% end %>
-  </td>
-  <td class="py-2 text-right text-zinc-500 dark:text-zinc-400 whitespace-nowrap tabular-nums">
-    <%= local_time(event.event_at, format: :event_timestamp) %>
-  </td>
-</tr>
+    <span class="text-right text-sm whitespace-nowrap text-ink-3 tabular-nums max-md:col-start-2 max-md:row-start-1">
+      <%= local_time(event.event_at, format: :event_timestamp) %>
+    </span>
+  <% end %>
+</li>

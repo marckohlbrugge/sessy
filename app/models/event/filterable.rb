@@ -4,6 +4,7 @@ module Event::Filterable
   included do
     scope :with_event_types, ->(types) { where(event_type: types) }
     scope :with_bounce_types, ->(types) { where(bounce_type: types.map(&:titleize)) }
+    scope :with_bounce_subtypes, ->(subtypes) { where(bounce_subtype: subtypes) }
     scope :between_dates, ->(from_date, to_date) {
       scope = all
       scope = scope.where("event_at >= ?", from_date) if from_date
@@ -23,11 +24,11 @@ module Event::Filterable
 
     # Derives the total matching filter_by_params from already-computed
     # filter_counts, so pagination doesn't need its own COUNT query.
-    # Returns nil when the total isn't derivable (bounce subtype filters).
+    # Returns nil when the total isn't derivable (bounces narrowed by type or
+    # subtype).
     def total_count_from(counts, params)
       event_types = Array(params[:event_types]).reject(&:blank?)
-      bounce_types = Array(params[:bounce_types]).reject(&:blank?)
-      return nil if event_types.include?("bounce") && bounce_types.present?
+      return nil if event_types.include?("bounce") && narrows_bounces?(params)
 
       totals = counts[:event_types]
       return totals.values.sum if event_types.blank?
@@ -89,21 +90,28 @@ module Event::Filterable
 
     def apply_event_type_filters(scope, params)
       event_types = Array(params[:event_types]).reject(&:blank?)
-      bounce_types = Array(params[:bounce_types]).reject(&:blank?)
-
       return scope if event_types.blank?
+      return scope.with_event_types(event_types) unless event_types.include?("bounce") && narrows_bounces?(params)
 
-      if event_types.include?("bounce") && bounce_types.present?
-        non_bounce_types = event_types - [ "bounce" ]
+      bounces = narrowed_bounces(scope, params)
+      non_bounce_types = event_types - [ "bounce" ]
+      non_bounce_types.any? ? scope.where(event_type: non_bounce_types).or(bounces) : bounces
+    end
 
-        if non_bounce_types.any?
-          scope.where(event_type: non_bounce_types).or(scope.with_bounce_types(bounce_types))
-        else
-          scope.with_bounce_types(bounce_types)
-        end
-      else
-        scope.with_event_types(event_types)
-      end
+    def narrows_bounces?(params)
+      [ params[:bounce_types], params[:bounce_subtypes] ].any? { |values| Array(values).compact_blank.any? }
+    end
+
+    # Bounces of the given types (permanent, transient, undetermined) and SES
+    # subtypes (MailboxFull, NoEmail…).
+    def narrowed_bounces(scope, params)
+      bounce_types = Array(params[:bounce_types]).compact_blank
+      bounce_subtypes = Array(params[:bounce_subtypes]).compact_blank
+
+      bounces = scope.event_type_bounce
+      bounces = bounces.with_bounce_types(bounce_types) if bounce_types.any?
+      bounces = bounces.with_bounce_subtypes(bounce_subtypes) if bounce_subtypes.any?
+      bounces
     end
 
     def parse_date(date_string)
