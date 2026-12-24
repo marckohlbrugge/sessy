@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 class SourceSetupTest < ApplicationSystemTestCase
   test "a fresh source shows step 1 alone with Launch Stack; the region picker inside More options makes it regional" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     visit source_setup_path(source)
 
     assert_selector "[data-setup-step]", count: 1
@@ -38,7 +38,7 @@ class SourceSetupTest < ApplicationSystemTestCase
   end
 
   test "the hidden agent prompt carries this source's webhook URL" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     visit source_setup_path(source)
 
     prompt = find("textarea[data-clipboard-target='source']", visible: false).value
@@ -48,7 +48,7 @@ class SourceSetupTest < ApplicationSystemTestCase
   end
 
   test "the code-sample toggle on step 2 shows one sample at a time" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     source.update!(subscribed_at: 1.hour.ago, aws_region: "eu-west-1")
     visit source_setup_path(source)
 
@@ -69,7 +69,7 @@ class SourceSetupTest < ApplicationSystemTestCase
   end
 
   test "an earlier step reopens read-only and leads back to the current one" do
-    source = sources(:betalist)
+    source = accounts(:instance).sources.create!(name: "BetaList")
     source.update!(subscribed_at: 1.hour.ago, aws_region: "eu-west-1")
     visit source_setup_path(source)
 
