@@ -102,6 +102,52 @@ class EventSnsIngestibleTest < ActiveSupport::TestCase
     assert_equal Time.utc(2026, 9, 1, 10), source.reload.first_event_at
   end
 
+  test "stores no more events than SES allows recipients" do
+    recipients = Array.new(500) { |i| "r#{i}@example.com" }
+    payload = EventPayload.new({ "eventType" => "Send", "mail" => mail("msg-many").merge("destination" => recipients) })
+
+    assert_difference -> { Event.count }, Event::SnsIngestible::MAX_RECIPIENTS do
+      Event.ingest(payload, source: @source)
+    end
+  end
+
+  test "leaves the raw payload on the webhook instead of copying it to each event" do
+    sns_message = {
+      "Type" => "Notification", "MessageId" => "sns-raw", "Timestamp" => "2024-01-01T10:00:00.000Z",
+      "Message" => { "eventType" => "Send", "mail" => mail("msg-raw") }.to_json
+    }
+
+    Webhook.process(sns_message, source: @source)
+
+    event = Event.find_by!(ses_message_id: "msg-raw")
+    assert_empty event.raw_payload
+    assert_equal sns_message, event.webhook.raw_payload
+  end
+
+  test "ignores an event that names another account's message" do
+    Event.ingest(EventPayload.new({ "eventType" => "Send", "mail" => mail("msg-theirs") }), source: @source)
+    message = Message.find_by!(ses_message_id: "msg-theirs")
+    other = Account.create!(name: "Other", approved_at: Time.current).sources.create!(name: "Other")
+
+    forged = EventPayload.new({ "eventType" => "Bounce", "mail" => mail("msg-theirs"),
+      "bounce" => { "bounceType" => "Permanent", "timestamp" => "2024-01-01T12:00:00.000Z",
+        "bouncedRecipients" => [ { "emailAddress" => "forged@example.com" } ] } })
+
+    assert_no_difference -> { Event.count } do
+      assert_nil Event.ingest(forged, source: other)
+    end
+    assert_equal [ "send" ], message.events.pluck(:event_type)
+    assert_nil other.reload.first_event_at
+  end
+
+  test "accepts an event for a message first seen by another source of the same account" do
+    Event.ingest(EventPayload.new({ "eventType" => "Send", "mail" => mail("msg-shared") }), source: @source)
+    sibling = @source.account.sources.create!(name: "Sibling")
+    open = EventPayload.new({ "eventType" => "Open", "mail" => mail("msg-shared"), "open" => { "timestamp" => "2024-01-01T12:00:00.000Z" } })
+
+    assert_equal 1, Event.ingest(open, source: sibling).size
+  end
+
   private
 
   def mail(message_id, timestamp: "2024-01-01T10:00:00.000Z")

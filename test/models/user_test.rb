@@ -6,6 +6,10 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "person@example.com", user.email_address
   end
 
+  test "email longer than SMTP allows is invalid" do
+    assert_not User.new(email_address: "a@#{"b." * 126}com").valid?
+  end
+
   test "email is unique" do
     User.create!(email_address: "dup@example.com")
     assert_raises(ActiveRecord::RecordInvalid) { User.create!(email_address: "dup@example.com") }

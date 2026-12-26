@@ -36,7 +36,12 @@ class Webhook < ApplicationRecord
 
     payload_hash = JSON.parse(sns_message["Message"])
     event_payload = EventPayload.new(payload_hash)
-    Event.ingest(event_payload, source: source, webhook: webhook)
-    webhook.mark_as_processed!
+    if Event.ingest(event_payload, source: source, webhook: webhook)
+      webhook.mark_as_processed!
+    else
+      # Accounts that share a topic get the same MessageId. Keeping this row
+      # would make the message's owner skip its own delivery as a duplicate.
+      webhook.destroy
+    end
   end
 end

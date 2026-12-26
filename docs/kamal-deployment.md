@@ -39,26 +39,30 @@ Key settings to configure:
 
 ### 3. Set up secrets
 
-Create `.kamal/secrets` with your credentials (this file is gitignored):
+Fill in `.kamal/secrets`. This file is tracked by git, so don't commit real credentials, least of all to a public fork: read them from environment variables or a password manager, as in the 1Password example below. Every secret also has to be listed under `env.secret` in `config/deploy.yml`, or the container won't get it.
 
 ```sh
 # Rails master key (find in config/master.key or generate with bin/rails credentials:edit)
-RAILS_MASTER_KEY=your_master_key
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
 
-# Optional: HTTP Basic Auth for the dashboard
-HTTP_AUTH_USERNAME=admin
-HTTP_AUTH_PASSWORD=your_secure_password
+# HTTP Basic Auth for the dashboard
+HTTP_AUTH_USERNAME=$HTTP_AUTH_USERNAME
+HTTP_AUTH_PASSWORD=$HTTP_AUTH_PASSWORD
 
 # Optional: PostgreSQL database (defaults to SQLite if not set)
-DATABASE_URL=postgres://user:pass@host/database
+DATABASE_URL=$DATABASE_URL
 ```
 
 You can also use 1Password CLI to manage secrets:
 
 ```sh
-SECRETS=$(kamal secrets fetch --adapter 1password --account YOUR_ACCOUNT --from YOUR_VAULT RAILS_MASTER_KEY)
+SECRETS=$(kamal secrets fetch --adapter 1password --account YOUR_ACCOUNT --from YOUR_VAULT RAILS_MASTER_KEY HTTP_AUTH_USERNAME HTTP_AUTH_PASSWORD)
 RAILS_MASTER_KEY=$(kamal secrets extract RAILS_MASTER_KEY $SECRETS)
+HTTP_AUTH_USERNAME=$(kamal secrets extract HTTP_AUTH_USERNAME $SECRETS)
+HTTP_AUTH_PASSWORD=$(kamal secrets extract HTTP_AUTH_PASSWORD $SECRETS)
 ```
+
+If something in front of Sessy already handles sign-in, remove both `HTTP_AUTH_*` lines from `env.secret` and set `DISABLE_AUTH_WARNING: true` under `env.clear`.
 
 > **Using an external registry?** If you prefer Docker Hub or GitHub Container Registry, update the `registry` section in `config/deploy.yml` and add `KAMAL_REGISTRY_PASSWORD` to your secrets.
 

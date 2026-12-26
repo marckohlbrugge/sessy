@@ -18,6 +18,25 @@ class ApplicationHelperTest < ActionView::TestCase
     assert_not show_auth_warning?
   end
 
+  test "show_auth_warning? returns true in production unless both credentials are set" do
+    skip "the hosted edition has its own sign-in" if Sessy.saas?
+
+    in_production do
+      with_env("HTTP_AUTH_USERNAME" => nil, "HTTP_AUTH_PASSWORD" => nil) { assert show_auth_warning? }
+      with_env("HTTP_AUTH_USERNAME" => "user", "HTTP_AUTH_PASSWORD" => nil) { assert show_auth_warning? }
+      with_env("HTTP_AUTH_USERNAME" => nil, "HTTP_AUTH_PASSWORD" => "pass") { assert show_auth_warning? }
+      with_env("HTTP_AUTH_USERNAME" => "user", "HTTP_AUTH_PASSWORD" => "pass") { assert_not show_auth_warning? }
+    end
+  end
+
+  test "show_auth_warning? returns false in production when the warning is disabled" do
+    in_production do
+      with_env("HTTP_AUTH_USERNAME" => nil, "HTTP_AUTH_PASSWORD" => nil, "DISABLE_AUTH_WARNING" => "true") do
+        assert_not show_auth_warning?
+      end
+    end
+  end
+
   test "show_auth_warning? returns false when HTTP auth is configured" do
     with_env("HTTP_AUTH_USERNAME" => "user", "HTTP_AUTH_PASSWORD" => "pass") do
       assert_not show_auth_warning?
@@ -65,6 +84,14 @@ class ApplicationHelperTest < ActionView::TestCase
   end
 
   private
+
+  def in_production
+    original = Rails.env
+    Rails.env = "production"
+    yield
+  ensure
+    Rails.env = original
+  end
 
   def with_env(vars)
     old_values = vars.keys.to_h { |k| [ k, ENV[k] ] }

@@ -41,6 +41,8 @@ The easiest way to run Sessy is with Docker:
 docker run -p 80:80 \
   -e SECRET_KEY_BASE=$(openssl rand -hex 64) \
   -e DISABLE_SSL=true \
+  -e HTTP_AUTH_USERNAME=admin \
+  -e HTTP_AUTH_PASSWORD=choose-a-password \
   -v sessy:/rails/storage \
   ghcr.io/marckohlbrugge/sessy:main
 ```

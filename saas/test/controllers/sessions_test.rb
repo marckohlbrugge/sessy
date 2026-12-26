@@ -21,6 +21,19 @@ class Sessy::Saas::SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an overlong email address is turned away before the domain check" do
+    address = "a@#{"b." * 500}com"
+    blocked_email = Sessy::Saas::Signup.method(:blocked_email?)
+    Sessy::Saas::Signup.define_singleton_method(:blocked_email?) { |_| raise "domain check ran" }
+
+    assert_no_difference -> { User.count } do
+      post session_path, params: { email_address: address }
+    end
+    assert_redirected_to new_session_path
+  ensure
+    Sessy::Saas::Signup.define_singleton_method(:blocked_email?, blocked_email)
+  end
+
   test "full sign-in round trip for an existing member" do
     user = create_member
 
@@ -74,6 +87,21 @@ class Sessy::Saas::SessionsTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test "guesses for one address are limited across IP addresses" do
+    user = create_member
+    with_counting_rate_limits do
+      post session_path, params: { email_address: user.email_address }
+      code = MagicLink.last.code
+
+      50.times { |i| post session_code_path, params: { code: "wrong" }, env: { "REMOTE_ADDR" => "10.0.0.#{i}" } }
+
+      assert_no_difference -> { Session.count } do
+        post session_code_path, params: { code: code }, env: { "REMOTE_ADDR" => "10.0.1.1" }
+      end
+      assert_equal "Too many attempts. Try again in 15 minutes.", flash[:alert]
+    end
+  end
+
   test "a code cannot be reused" do
     user = create_member
     post session_path, params: { email_address: user.email_address }
@@ -123,7 +151,38 @@ class Sessy::Saas::SessionsTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test "sign out destroys the session of a pending account" do
+    user = User.create!(email_address: "pending@example.com")
+    Account.create!(name: "Pending").memberships.create!(user: user)
+
+    assert_sign_out_destroys_session_of user
+  end
+
+  test "sign out destroys the session of a user who has not completed signup" do
+    assert_sign_out_destroys_session_of User.create!(email_address: "incomplete@example.com")
+  end
+
   private
+
+  def assert_sign_out_destroys_session_of(user)
+    post session_path, params: { email_address: user.email_address }
+    post session_code_path, params: { code: MagicLink.last.code }
+
+    assert_difference -> { user.sessions.count }, -1 do
+      delete session_path
+    end
+    assert_redirected_to new_session_path
+  end
+
+  # The test environment's null store never counts, so rate limits never trip.
+  def with_counting_rate_limits
+    store = Sessy::Saas::Sessions::CodesController.cache_store
+    counter = ActiveSupport::Cache::MemoryStore.new
+    store.define_singleton_method(:increment) { |*args, **options| counter.increment(*args, **options) }
+    yield
+  ensure
+    store.singleton_class.remove_method(:increment)
+  end
 
   def create_member(email: "member@example.com")
     user = User.create!(email_address: email)

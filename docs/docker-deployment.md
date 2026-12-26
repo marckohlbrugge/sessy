@@ -74,11 +74,13 @@ docker run \
 
 When both variables are set, Sessy will require authentication to access the dashboard. Webhook endpoints remain accessible without authentication so AWS SES can deliver events.
 
-If HTTP Basic Auth is not configured, Sessy will display a security warning banner. To disable this warning (for example, if you're using a different authentication method), set:
+If either variable is missing, the dashboard is open to anyone who can reach it, and Sessy displays a security warning banner. To disable this warning (for example, if you're using a different authentication method), set:
 
 ```sh
 docker run --environment DISABLE_AUTH_WARNING=true ...
 ```
+
+`/mcp` uses API keys, not these variables. If the install was ever open, review the API keys page and revoke keys you don't recognise.
 
 #### Update checks
 
@@ -119,7 +121,7 @@ services:
     ports:
       - "80:80"
     environment:
-      - SECRET_KEY_BASE=your-secret-key-here
+      - SECRET_KEY_BASE=${SECRET_KEY_BASE:?generate one with openssl rand -hex 64}
       - HTTP_AUTH_USERNAME=admin
       - HTTP_AUTH_PASSWORD=your-secure-password
       - DISABLE_SSL=true
@@ -140,7 +142,7 @@ services:
     ports:
       - "80:80"
     environment:
-      - SECRET_KEY_BASE=your-secret-key-here
+      - SECRET_KEY_BASE=${SECRET_KEY_BASE:?generate one with openssl rand -hex 64}
       - HTTP_AUTH_USERNAME=admin
       - HTTP_AUTH_PASSWORD=your-secure-password
     volumes:
