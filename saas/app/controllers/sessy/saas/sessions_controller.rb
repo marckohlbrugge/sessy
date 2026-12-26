@@ -1,5 +1,8 @@
 class Sessy::Saas::SessionsController < ApplicationController
   allow_unauthenticated_access only: [ :new, :create ]
+  # Signing out has to work while the account is pending, paused or incomplete.
+  allow_pending_access only: :destroy
+  allow_incomplete_signup only: :destroy
 
   # Per-IP throttle, plus a per-target-email throttle so the endpoint can't be
   # used to spam one victim's inbox (or burn SES reputation) from rotating IPs.
@@ -12,6 +15,11 @@ class Sessy::Saas::SessionsController < ApplicationController
   end
 
   def create
+    # Ahead of the domain check, whose cost grows with the address.
+    if email_address.length > User::EMAIL_ADDRESS_MAX_LENGTH
+      return redirect_to new_session_path, alert: "Enter a valid email address."
+    end
+
     if Sessy::Saas::Signup.blocked_email?(email_address)
       return redirect_to new_session_path, alert: "Sign-ups from this email domain aren't accepted."
     end

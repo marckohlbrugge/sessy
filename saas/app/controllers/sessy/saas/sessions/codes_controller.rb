@@ -1,6 +1,10 @@
 class Sessy::Saas::Sessions::CodesController < ApplicationController
   allow_unauthenticated_access
   rate_limit to: 10, within: 15.minutes, only: :create, with: :rate_limit_exceeded
+  # Guesses for one address from many IPs. Someone with five or more IPs can use
+  # this to block sign-in for one address; that is the price of the limit.
+  rate_limit to: 50, within: 15.minutes, only: :create, name: "email", with: :rate_limit_exceeded,
+    by: -> { email_address_pending_authentication }, if: -> { email_address_pending_authentication.present? }
   before_action :ensure_pending_authentication
 
   layout "sessy/saas/public"

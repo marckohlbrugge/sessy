@@ -26,13 +26,11 @@ sudo chown -R 1000:1000 /var/lib/dokku/data/storage/sessy/sessy
 
 ### 3. Configure required environment variables (and any others you'd like to change)
 ```
-# Make sure to set these two environment variables:
+# Make sure to set these environment variables:
 dokku config:set --no-restart sessy SECRET_KEY_BASE="$(openssl rand -hex 64)"
 dokku config:set --no-restart sessy DISABLE_SSL="true"
-
-# And add any other environment variables you want to modify here, for example:
-# dokku config:set --no-restart sessy HTTP_AUTH_USERNAME="some_username"
-# dokku config:set --no-restart sessy HTTP_AUTH_PASSWORD="some_secure_password"
+dokku config:set --no-restart sessy HTTP_AUTH_USERNAME="some_username"
+dokku config:set --no-restart sessy HTTP_AUTH_PASSWORD="some_secure_password"
 ```
 
 ### 4. Deploy
