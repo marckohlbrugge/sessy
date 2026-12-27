@@ -13,6 +13,10 @@ class Source < ApplicationRecord
 
   before_validation :generate_token, on: :create
 
+  # Declared after has_many :messages, so this source's own messages and their
+  # events are already gone.
+  before_destroy :hand_over_remaining_events
+
   scope :alphabetically, -> { order(name: :asc) }
 
   # Health stats for a set of sources, shared by the sources index and the MCP
@@ -81,6 +85,12 @@ class Source < ApplicationRecord
   def resource_slug
     slug = name.parameterize[0, RESOURCE_SLUG_MAX_LENGTH].sub(/-+\z/, "")
     slug.presence || "source-#{id}"
+  end
+
+  # Sources in one account can record events on each other's messages. Those
+  # go to the message's source, which keeps its full history.
+  def hand_over_remaining_events
+    events.update_all("source_id = (SELECT messages.source_id FROM messages WHERE messages.id = events.message_id)")
   end
 
   def generate_token
