@@ -6,7 +6,9 @@ class Source < ApplicationRecord
 
   belongs_to :account, default: -> { Account.instance }
   has_many :messages, dependent: :destroy
-  has_many :events
+  # Sources in one account can record events on each other's messages. Those
+  # events stay with their message when this source goes.
+  has_many :events, dependent: :nullify
 
   validates :name, presence: true
   validates :token, uniqueness: true
