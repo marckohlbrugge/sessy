@@ -81,8 +81,7 @@ class McpServer::BaseTool < MCP::Tool
     # Tenancy chokepoint: every query starts from the account's sources and
     # scopes by the denormalized source_id FK — ingestion always sets it, and
     # the 20260418120000 migration backfilled the historical NULLs, so the FK
-    # is authoritative and keeps the composite events indexes in play. Only
-    # events of a deleted source have none, and those should not show up.
+    # is authoritative and keeps the composite events indexes in play.
     def account_events(account)
       Event.where(source_id: account.sources.select(:id))
     end
